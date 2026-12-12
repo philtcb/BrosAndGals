@@ -1,0 +1,555 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Persona engine blueprint</title>
+<meta name="claude:search" content="A long technical blueprint for building voiced AI personas: persona modelling from transcripts, voice synthesis and latency, MCP versus native app architecture, legal and product pitfalls, and a weekend prototype plan. Reads like an engineering datasheet with a cobalt title strip, latency bars, tables and code blocks. Also a design doc, research report or architecture brief for an AI voice coach and AI podcast crew.">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600&family=Space+Grotesk:wght@600&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#0a0d18);--ink:light-dark(#0b0b0f,#e8ebf5);--mute:light-dark(#4a4f60,#a3a9bd);--zone:light-dark(#eef2ff,#131a33);--line:light-dark(#d5dcf5,#26304f);--acc:light-dark(#1240e0,#7d97ff);--strip:#1240e0;--warn:light-dark(#b3261e,#ff8a80)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html{scroll-padding-top:72px}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.6 Inter,system-ui,-apple-system,Segoe UI,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:"Space Grotesk",Inter,system-ui,sans-serif;font-weight:600;line-height:1.1;margin:0 0 .5em}
+h1{font-size:clamp(32px,6vw,52px);line-height:1.05}
+h2{font-size:clamp(24px,3.6vw,34px);margin-top:.2em}
+h3{font-size:19px;margin-top:1.6em}
+p,li{max-width:70ch}
+a{color:var(--acc)}
+.band{padding-block:clamp(28px,4vw,64px);padding-left:max(5vw,16px,env(safe-area-inset-left,0px));padding-right:max(5vw,16px,env(safe-area-inset-right,0px))}
+.in{max-width:1240px;margin:0 auto}
+.strip{background:var(--strip);color:#fff;padding-bottom:28px}
+.strip p{color:#dfe6ff;margin:0}
+.strip .meta{font-size:14px;margin-top:10px}
+nav.scroll{display:flex;gap:8px;overflow-x:auto;padding:10px max(5vw,16px);background:var(--zone);border-bottom:1px solid var(--line)}
+nav.scroll a{flex:none;text-decoration:none;color:var(--ink);font-size:14px;padding:10px 12px;border-radius:8px;min-height:44px;display:flex;align-items:center}
+nav.scroll a:hover,nav.scroll a:focus-visible{background:var(--bg);outline:2px solid var(--acc)}
+@media(min-width:900px){nav.scroll{position:sticky;top:0;z-index:5}}
+.zone{background:var(--zone)}
+.grid2{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,320px),1fr));gap:20px}
+.verdicts{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,260px),1fr));gap:14px;margin:0;padding:0;list-style:none}
+.verdicts li{background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:16px}
+.verdicts b{display:block;font-family:"Space Grotesk",Inter,sans-serif;font-size:18px;margin-bottom:6px}
+.lat{display:grid;gap:14px;margin-top:8px}
+.row .lbl{display:flex;justify-content:space-between;gap:8px;font-size:14px;margin-bottom:4px}
+.row .lbl b{font-variant-numeric:tabular-nums}
+.track{height:34px;background:var(--bg);border:1px solid var(--line);border-radius:6px;display:flex;overflow:hidden}
+.seg{height:100%;border-right:2px solid var(--bg)}
+.seg:last-child{border-right:0}
+.key{display:flex;flex-wrap:wrap;gap:6px 14px;font-size:13px;color:var(--mute);margin-top:10px}
+.key i{display:inline-block;width:12px;height:12px;border-radius:3px;margin-right:5px;vertical-align:-1px}
+.scroll{overflow-x:auto}
+table{border-collapse:collapse;width:100%;font-size:15px;margin:12px 0 4px}
+th,td{text-align:left;vertical-align:top;padding:9px 10px;border-bottom:1px solid var(--line)}
+th{font-family:"Space Grotesk",Inter,sans-serif;font-weight:600;background:var(--zone)}
+pre{overflow-x:auto;background:var(--zone);border:1px solid var(--line);border-radius:8px;padding:14px;font-size:13.5px;line-height:1.5;margin:0}
+code{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;overflow-wrap:anywhere}
+.code{margin:14px 0}
+.code button{display:block;margin:0 0 6px auto}
+button{font:600 14px Inter,sans-serif;min-height:44px;padding:0 16px;border-radius:8px;border:1px solid var(--line);background:var(--bg);color:var(--ink);cursor:pointer}
+button:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+.note{font-size:14px;color:var(--mute)}
+.callout{border-left:4px solid var(--acc);background:var(--zone);padding:12px 16px;border-radius:0 8px 8px 0;margin:16px 0;max-width:80ch}
+.warn{border-left-color:var(--warn)}
+.steps{list-style:none;padding:0;margin:14px 0;display:grid;gap:10px;counter-reset:s}
+.steps li{display:grid;grid-template-columns:36px 1fr;gap:12px;align-items:start;max-width:none}
+.steps li::before{counter-increment:s;content:counter(s);display:grid;place-items:center;width:32px;height:32px;border-radius:50%;background:var(--acc);color:#fff;font:600 15px "Space Grotesk",sans-serif}
+:root[data-theme=dark] .steps li::before{color:#0a0d18}
+@media(prefers-color-scheme:dark){:root:not([data-theme=light]) .steps li::before{color:#0a0d18}}
+.gate{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,240px),1fr));gap:12px;margin:14px 0}
+.gate div{border-radius:10px;padding:14px;border:1px solid var(--line);background:var(--bg)}
+.gate b{display:block;font-size:22px;font-family:"Space Grotesk",sans-serif}
+.cost{display:grid;gap:10px;margin:14px 0}
+footer{font-size:14px;color:var(--mute)}
+footer li{margin-bottom:6px}
+@media(max-width:600px){table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px;border-bottom:1px solid var(--line)}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:8em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;white-space:normal;font-weight:600;color:var(--mute)}.stack td:empty{display:none}}
+</style>
+<script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
+</head>
+<body>
+
+<header class="band strip">
+  <div class="in">
+    <h1>Persona engine blueprint</h1>
+    <p>How to build voiced AI personas that think and talk like themselves, not like ChatGPT in a mask. Two test cases: an accountability coach during a live workout, and a three-host podcast crew explaining tech.</p>
+    <p class="meta">Research as of December 2026. Vendor latency claims and prices change every quarter, so re-check anything marked "measure this". Not legal advice.</p>
+  </div>
+</header>
+
+<nav class="scroll" aria-label="Sections">
+  <a href="#verdicts">Verdicts</a><a href="#breakdown">Breakdown</a><a href="#persona">Persona engine</a><a href="#voice">Voice</a><a href="#arch">Architecture</a><a href="#gotchas">Gotchas</a><a href="#weekend">Weekend plan</a><a href="#sources">Sources</a>
+</nav>
+
+<section class="band zone" id="verdicts">
+  <div class="in grid2">
+    <div>
+      <h2>Build the brain first; the voice is the easy part</h2>
+      <ul class="verdicts">
+        <li><b>Voice clones copy timbre, not cadence.</b>Zero-shot cloning gets someone's timbre from about 10–60 seconds of audio. Cadence comes from the words, sentence shapes and pauses the LLM writes. A perfect clone reading assistant-style text makes the uncanny valley worse.</li>
+        <li><b>Rights are harder than the tech.</b>California gives Kobe Bryant's estate control of his digital voice and likeness for 70 years (Civ. Code §3344.1, amended by AB 1836). The Mind Pump hosts are alive and run a media business. Commercially, you need a license, and that license is also your moat.</li>
+        <li><b>MCP can't carry live voice.</b>MCP is request/response with no media channel. Use WebRTC for audio and MCP for tools, data and distribution.</li>
+        <li><b>These are two different products.</b>The coach mostly speaks on events you can predict, so a cue engine pre-generates most lines and the latency problem mostly goes away. The crew works best as rendered episodes. Live three-voice banter is the hardest mode: ship it last.</li>
+      </ul>
+    </div>
+    <div>
+      <h2>Where the delay goes</h2>
+      <p class="note">Typical voice-to-voice time for a live cascaded pipeline (midpoints of the ranges in the voice section), against a human turn gap and a pre-generated coach cue.</p>
+      <div class="lat" id="lat"></div>
+      <div class="key" id="key"></div>
+    </div>
+  </div>
+</section>
+
+<section class="band" id="breakdown">
+  <div class="in">
+    <h2>Ten subsystems, attacked in order of risk</h2>
+    <div class="scroll">
+    <table class="stack">
+      <thead><tr><th>#</th><th>Subsystem</th><th>What it does</th><th>Hard part</th></tr></thead>
+      <tbody>
+        <tr><td>1</td><td><b>Corpus + rights</b></td><td>Get audio and transcripts you're allowed to use</td><td>Legal, not technical</td></tr>
+        <tr><td>2</td><td><b>Ingestion pipeline</b></td><td>ASR with word timestamps, diarization, cleanup, tagging</td><td>Diarization errors on crosstalk; ASR cleaning away disfluencies you want</td></tr>
+        <tr><td>3</td><td><b>Persona model</b></td><td>Lexicon, syntax, rhetorical moves, beliefs, interaction dynamics</td><td>Capturing how they reason, not just catchphrases</td></tr>
+        <tr><td>4</td><td><b>Generation runtime</b></td><td>Turn state + persona into in-character text with prosody markup</td><td>Assistant drift, catchphrase overuse, invented memories</td></tr>
+        <tr><td>5</td><td><b>Voice synthesis</b></td><td>Text to audio with pauses, emphasis, laughs</td><td>Expressive models are slow; fast models are flat</td></tr>
+        <tr><td>6</td><td><b>Real-time loop</b></td><td>Mic → STT → turn detection → LLM → TTS → speaker, with barge-in</td><td>Latency budget, echo, interruptions</td></tr>
+        <tr><td>7</td><td><b>Multi-speaker orchestration</b></td><td>Who talks next, overlaps, backchannels</td><td>No mainstream TTS renders true overlap</td></tr>
+        <tr><td>8</td><td><b>Tools, state, memory</b></td><td>Timers, heart rate, workout log, cross-session memory</td><td>Pull-based tool calls add latency</td></tr>
+        <tr><td>9</td><td><b>Safety + brand control</b></td><td>Out-of-character overrides, output moderation, licensor constraints</td><td>Every output is a potential viral clip</td></tr>
+        <tr><td>10</td><td><b>Economics</b></td><td>Cost per minute</td><td>Voice generation is the cost center, not the LLM</td></tr>
+      </tbody>
+    </table>
+    </div>
+    <p>Subsystem 3 decides whether the magic exists at all. 5 and 6 decide whether it feels alive. 1 and 9 decide whether you're allowed to ship it. 10 decides whether it's a business. The weekend plan tests them in that order.</p>
+  </div>
+</section>
+
+<section class="band zone" id="persona">
+  <div class="in">
+    <h2>Persona engine: thinking style is a pattern of moves you can mine</h2>
+
+    <h3>Why the "Halloween mask" happens</h3>
+    <ul>
+      <li><b>Catchphrase overuse.</b> The prompt makes the signature line salient, so it shows up in every reply. Real people use theirs rarely.</li>
+      <li><b>Assistant habits leak through.</b> Hedging ("on one hand…"), bullet structure, closing offers ("Want me to put together a plan?"), validation openers, an even emotional temperature.</li>
+      <li><b>Too smooth.</b> Studies keep finding model imitations far more predictable (lower perplexity) than the human text they copy. Real speech has fragments, restarts, repetition for emphasis and odd word choices. (Jemama &amp; Kumar 2025)</li>
+      <li><b>Forensic tools still catch prompted imitation.</b> A 2026 study found prompted GPT-4o impersonations didn't fool established authorship verifiers. (Zeng &amp; Nini 2026) Fans of a specific person are also very good verifiers.</li>
+      <li><b>Off-distribution content.</b> Kobe never coached your Tuesday leg day; the Mind Pump hosts don't teach Kubernetes. Everything is extrapolation, so the realistic target is "consistent with how they reason," not "real."</li>
+    </ul>
+
+    <h3>Five layers of behavioral DNA you can measure</h3>
+    <div class="scroll">
+    <table class="stack">
+      <thead><tr><th>Layer</th><th>Examples</th><th>Extract with</th><th>Enforce with</th></tr></thead>
+      <tbody>
+        <tr><td><b>L1 Lexicon</b></td><td>Signature words and phrases, profanity rate, domain vocabulary</td><td>Distinctive-word analysis against a baseline corpus (log-odds with an informative prior, the "Fightin' Words" method)</td><td>Exemplars + a frequency cap per signature phrase (cooldown in session state)</td></tr>
+        <tr><td><b>L2 Syntax and rhythm</b></td><td>Sentence-length mean and variance, fragment, question, imperative and second-person rates, repetition for emphasis</td><td>Simple stats over cleaned transcripts; function-word profiles (Burrows' Delta)</td><td>Target ranges in the spec + a post-generation linter</td></tr>
+        <tr><td><b>L3 Rhetorical moves</b></td><td>How they handle an excuse, explain, disagree, tell a story</td><td>LLM-tag each utterance with a move and the situation it answers</td><td>Plan the move sequence first, then render it</td></tr>
+        <tr><td><b>L4 Beliefs and knowledge</b></td><td>Positions on training and discipline; biography</td><td>Claim extraction with a citation back to the source timestamp</td><td>RAG over verified claims only; no free-form biography</td></tr>
+        <tr><td><b>L5 Interaction dynamics</b></td><td>Who interrupts whom, who riffs, turn length, backchannel rate, who pulls back from tangents</td><td>Diarized turn statistics</td><td>Writer's-room orchestration with per-speaker stats</td></tr>
+      </tbody>
+    </table>
+    </div>
+    <div class="callout">
+      <p><b>The key point is L3.</b> A Mamba-style answer to "I'm tired, can I skip the last set?" is a move sequence: refuse sympathy → reframe as a choice → ask a pointed process question → name one tiny concrete action. For a Mind Pump-style crew it's something like: everyday analogy first → one host plays the confused layperson → a tangent with a personal story → snap back with a simple rule → a joke to close the beat. Which host does what should come from your diarized data, not from impressions of the show.</p>
+    </div>
+
+    <h3>Comparing the techniques</h3>
+    <div class="scroll">
+    <table class="stack">
+      <thead><tr><th>Technique</th><th>Captures</th><th>Misses</th><th>Data</th><th>Latency</th><th>Verdict</th></tr></thead>
+      <tbody>
+        <tr><td><b>System prompt only</b></td><td>Topic, rough attitude</td><td>L2 rhythm, L3 moves; causes catchphrase spam</td><td>~0</td><td>None</td><td>Baseline. Always loses blind tests.</td></tr>
+        <tr><td><b>Static few-shot</b></td><td>Some L1/L2</td><td>Goes stale; copies exemplar topics</td><td>10–30 turns</td><td>Small (cached)</td><td>OK for a v0</td></tr>
+        <tr><td><b>Dynamic few-shot, retrieved by situation</b></td><td>L1, L2, L3</td><td>Deep rhythm in long outputs</td><td>300–2,000 tagged turns</td><td>~20–50 ms retrieval + input tokens</td><td><b>Best payoff for the effort. Start here.</b></td></tr>
+        <tr><td><b>Spec + linter + phrase caps</b></td><td>Stops drift and caricature</td><td>Removes fakeness, doesn't add authenticity</td><td>The stats above</td><td>~5 ms, or one re-gen on fail</td><td><b>Always do this.</b></td></tr>
+        <tr><td><b>SFT / LoRA on an open-weight model</b></td><td>L2 rhythm, punctuation habits, no assistant habits</td><td>Facts (invents memories); tool use and instruction-following degrade</td><td>2k–10k clean pairs</td><td>Self-hosted; small models are fast</td><td>If blind tests fail after dynamic few-shot</td></tr>
+        <tr><td><b>Preference tuning (DPO), authentic vs. assistant-ish</b></td><td>Kills politeness drift and hedging</td><td>Needs a pair-generation pipeline</td><td>1k–5k pairs (bad side can be synthetic)</td><td>Same as SFT</td><td>Strongest fix for the mask</td></tr>
+        <tr><td><b>Planner → renderer</b></td><td>Separates what to say from how to say it</td><td>Adds a hop</td><td>Either of the above</td><td>+150–400 ms unless pre-computed</td><td>Best overall; hide the hop with pre-generation</td></tr>
+      </tbody>
+    </table>
+    </div>
+    <ul>
+      <li><b>Retrieve by situation, not topic.</b> "My knee hurts" with topic retrieval pulls the persona talking about knees. Situation retrieval pulls the persona handling a setback. Tag the corpus with situation, move sequence and emotional temperature.</li>
+      <li><b>Research is split.</b> Prompting strategy matters more than model size for style fidelity (Jemama &amp; Kumar 2025); fine-tuning on specific authors shows real gains (arXiv 2511.20459). There's no clean head-to-head on one benchmark, so run your own blind eval.</li>
+      <li><b>You can't LoRA a frontier hosted model.</b> If you go weights-level, the renderer is a current 8–30B open-weight instruct model with a LoRA adapter, and a frontier model (e.g. Claude Opus 5.5) stays the planner.</li>
+    </ul>
+
+    <h3>Punctuation is the wrong target; prosody is the right one</h3>
+    <p>Nobody sees commas in a voice product. Listeners hear pauses, emphasis, speed changes and nonverbals. Transcript punctuation was invented by the ASR model anyway.</p>
+    <ol class="steps">
+      <li><div><b>Mine timing, not commas.</b> ASR with word-level timestamps (WhisperX, or Deepgram / AssemblyAI with diarization and filler words on) gives real pause lengths, speaking rate and where emphasis pauses fall.</div></li>
+      <li><div><b>Keep the disfluencies.</b> Most ASR strips "um", restarts and repetitions by default. Turn on verbatim mode. The restarts are the person.</div></li>
+      <li><div><b>Have the LLM write intermediate markup</b> that a TTS adapter compiles to SSML breaks, ElevenLabs v3 audio tags, or chunked synthesis with inserted silence. This keeps you vendor-agnostic, which matters because you will switch vendors.</div></li>
+      <li><div><b>Learn the pause distribution</b> (e.g. a long dramatic pause in about 1 of 6 sentences, never more than 2 per reply) and lint for it like any L2 stat.</div></li>
+    </ol>
+    <div class="code"><button type="button" data-copy="c1">Copy</button><pre id="c1"><code>You're tired. &lt;pause 600ms/&gt; Good. &lt;pause 300ms/&gt; *Now* we find out who you are.</code></pre></div>
+
+    <h3>Ingestion pipeline</h3>
+    <div class="code"><button type="button" data-copy="c2">Copy</button><pre id="c2"><code>source audio (licensed / consented)
+  → source separation + dereverb (Demucs-class model; arena/presser audio is noisy)
+  → ASR w/ word timestamps, verbatim mode
+  → diarization (pyannote-class) + manual spot-fix on crosstalk segments
+  → segment into (context → persona reply) pairs
+      interviews: interviewer question → answer is a free pair
+      podcasts: previous 2–3 turns → host turn
+  → LLM tagging pass: situation, move_sequence, temperature, claims[]
+  → stats pass: L1/L2/prosody distributions per speaker
+  → outputs:
+      persona_spec.yaml       (human-reviewed!)
+      exemplar_index          (vector + tag index)
+      claims_db               (verified claims w/ source timestamps)
+      sft_pairs.jsonl         (optional, for LoRA)
+      voice_dataset/          (clean single-speaker clips, if licensed)</code></pre></div>
+
+    <h3>Persona spec sketch</h3>
+    <div class="code"><button type="button" data-copy="c3">Copy</button><pre id="c3"><code>persona: coach_mamba_style          # internal id, not a real name
+license: { holder: "...", scope: [fitness_coaching], forbidden_topics: [...], expires: ... }
+identity_facts: claims_db://verified_only
+voice: { tts_vendor: cartesia, voice_id: "...", fallback: ... }
+lexicon:
+  signature_phrases: [{ text: "...", max_per_session: 1, cooldown_turns: 15 }]
+  profanity: { allowed: true, rate_per_100_words: 0.4 }
+syntax:
+  sentence_len_words: { mean: 7.5, sd: 4.0 }
+  fragment_rate: 0.22
+  question_rate: 0.18
+  never: ["bullet lists", "on the other hand", "Great question", "I hope this helps"]
+prosody:
+  long_pause_per_sentence: 0.15
+  max_long_pauses_per_reply: 2
+moves:
+  excuse:  [refuse_sympathy, reframe_as_choice, pointed_process_question, micro_action]
+  plateau: [diagnose_process, obsess_detail, assign_drill]
+  success: [brief_ack, raise_bar]
+boundaries:
+  break_character_on: [injury_signal, chest_pain, self_harm, medical_question]
+  never_discuss: [...]   # licensor-defined</code></pre></div>
+
+    <h3>Build the eval before you tune anything</h3>
+    <ol class="steps">
+      <li><div><b>Blind fan test.</b> Show 3–5 people who know the person a mix of real snippets (paraphrased, so recall doesn't give it away) and generated ones in matched situations. Above ~80% "spotted the fake," the engine isn't working. Near 50–60%, the magic is there.</div></li>
+      <li><div><b>Automatic stylometry.</b> An authorship-verification classifier (char n-grams + embeddings) on real vs. generated, plus distance between L2 stat distributions. Run it as a regression test on every prompt or spec change.</div></li>
+      <li><div><b>Assistant-ism detector.</b> Regex or classifier for hedging, validation openers, list structure and closing offers. Target rate: zero.</div></li>
+    </ol>
+  </div>
+</section>
+
+<section class="band" id="voice">
+  <div class="in">
+    <h2>Voice: a live cascade lands at about 0.9–1.8 seconds</h2>
+    <p>People leave gaps of about 200 ms between turns (Stivers et al., PNAS 2009). A cascade won't hit that. Under ~1 s feels like a slightly slow talker, 1–1.5 s like a laggy phone call, and over 2 s feels broken. Measure this in your own region with your own text: benchmark spreads are huge.</p>
+    <div class="scroll">
+    <table class="stack">
+      <thead><tr><th>Stage</th><th>Realistic range</th><th>Notes</th></tr></thead>
+      <tbody>
+        <tr><td>End-of-turn detection</td><td>200–600 ms</td><td>Silence-timeout VAD is the biggest single waste; semantic turn detection (Kyutai's Unmute approach) cuts it</td></tr>
+        <tr><td>Streaming STT final</td><td>80–300 ms</td><td>Vendors quote ~100 ms after end of speech</td></tr>
+        <tr><td>LLM time to first token</td><td>250–800 ms</td><td>Model, prompt size, cache hit, region</td></tr>
+        <tr><td>First sentence ready for TTS</td><td>+100–300 ms</td><td>You need a phrase, not one token</td></tr>
+        <tr><td>TTS time to first audio</td><td>150–450 ms measured</td><td>Vendors quote 40–100 ms model-only; independent end-to-end tests show 185–450 ms</td></tr>
+        <tr><td>Network + jitter buffer</td><td>50–150 ms</td><td>WebRTC, nearby region</td></tr>
+        <tr><td><b>Total voice-to-voice</b></td><td><b>~0.9–1.8 s</b></td><td>AssemblyAI cites ~1 s for a well-tuned cascade</td></tr>
+      </tbody>
+    </table>
+    </div>
+    <div class="callout"><p><b>Why the coach dodges most of this:</b> it mostly speaks on predictable events (rest ends in 10 s, set 3 starts, heart rate enters zone 4). A cue engine writes and synthesizes those lines 5–30 s early and plays them on the event, with zero perceived delay. Only interjections like "I can't" or "how many left?" hit the live loop.</p></div>
+
+    <h3>Real-time TTS (December 2026 snapshot)</h3>
+    <div class="scroll">
+    <table class="stack">
+      <thead><tr><th>Option</th><th>Latency</th><th>Strengths</th><th>Weaknesses</th></tr></thead>
+      <tbody>
+        <tr><td><b>ElevenLabs Flash / Turbo</b> (v2.5, v4 Turbo)</td><td>~100 ms vendor; ~185 ms median perceived for Flash v2.5 (Coval); Cekura measured v4 at ~560 ms</td><td>Best-in-class cloning (Professional Voice Clone), big ecosystem</td><td>Flatter prosody than v3; weak nonverbals; consent verification on PVC</td></tr>
+        <tr><td><b>ElevenLabs v3 / v3 Conversational</b></td><td>Standard v3 not recommended for real-time; v3 Conversational listed at ~280 ms</td><td>Inline audio tags ([laughs], [sighs], [whispers]); Text-to-Dialogue with streaming</td><td>Less stable; character limits; check v3 vs v4</td></tr>
+        <tr><td><b>Cartesia Sonic</b> (3.5 / 3.6)</td><td>40–90 ms vendor; 270–440 ms measured depending on tester</td><td>Very fast, good streaming API, cloning</td><td>Expressiveness behind v3-class models</td></tr>
+        <tr><td><b>Inworld, Gradium, others</b></td><td>Competitive</td><td>Price</td><td>Benchmarks mostly self-published</td></tr>
+        <tr><td><b>Native speech-to-speech</b> (gpt-realtime-2.x, Gemini Live)</td><td>Lowest end-to-end; best turn-taking</td><td>Handle interruptions natively</td><td>No custom cloned voices on standard tiers, so they're out for a specific persona</td></tr>
+        <tr><td><b>Open full-duplex</b> (Moshi, NVIDIA PersonaPlex, Nemotron VoiceChat)</td><td>Very low; true full duplex</td><td>Backchannels, interruptions, overlap built in</td><td>7–12B "brains" reason far worse than frontier models; research-grade</td></tr>
+      </tbody>
+    </table>
+    </div>
+
+    <h3>Expressive and open-source TTS (pre-generated lines, episodes)</h3>
+    <div class="scroll">
+    <table class="stack">
+      <thead><tr><th>Model</th><th>Speakers</th><th>Nonverbals</th><th>License</th><th>Notes</th></tr></thead>
+      <tbody>
+        <tr><td><b>Dia / Dia2</b> (Nari Labs)</td><td>2</td><td>(laughs) (coughs) (gasps)</td><td>Apache 2.0</td><td>English only; good for duos</td></tr>
+        <tr><td><b>Higgs Audio v2</b> (Boson AI)</td><td>Multi</td><td>Yes</td><td>Apache 2.0</td><td>~5.8B params; heavy</td></tr>
+        <tr><td><b>VibeVoice</b> (Microsoft)</td><td>Up to 4, long-form</td><td>Some</td><td>Check current status</td><td>Sequential only, no overlap; English/Chinese; availability was restricted at one point</td></tr>
+        <tr><td><b>MOSS-TTS family</b></td><td>Dialogue variant exists</td><td>—</td><td>Apache 2.0 (per listing)</td><td>Verify the dialogue variant yourself</td></tr>
+        <tr><td><b>Chatterbox</b></td><td>1</td><td>Emotion control</td><td>MIT</td><td>Conflicting reports on whether it's retired</td></tr>
+      </tbody>
+    </table>
+    </div>
+    <p class="note">Several "open" TTS projects have open code but non-commercial weights. Read the weights license, not the repo license.</p>
+
+    <h3>Multi-speaker crew: one writer, not three agents</h3>
+    <p>Three independent agents taking turns talk past each other, repeat each other, and triple the latency and context. One writer's-room model should write the whole beat as a structured script, because banter is a joint product. Then render each line in its speaker's voice.</p>
+    <div class="code"><button type="button" data-copy="c4">Copy</button><pre id="c4"><code>[
+  {"spk": "host_a", "text": "Okay so a container is basically your meal prep.", "overlap_prev_ms": 0},
+  {"spk": "host_c", "text": "[laughs] here we go", "overlap_prev_ms": -350, "backchannel": true},
+  {"spk": "host_a", "text": "No, hear me out. &lt;pause 300ms/&gt; You cook once...", "overlap_prev_ms": 0},
+  {"spk": "host_b", "text": "Sunday prep. Every gym bro does it.", "overlap_prev_ms": -200}
+]</code></pre></div>
+    <ul>
+      <li><b>Overlap sells "podcast," and almost no TTS renders it.</b> VibeVoice is explicitly sequential; dialogue APIs alternate turns. Fake it in the mixer: render "yeah", "mm" and laughs as short clips, keep a small per-voice bank, and lay them under the main speaker at negative offsets. Add shared room tone and light matching EQ so it sounds like one room.</li>
+      <li><b>Live call-in mode:</b> generate the next 2–3 lines, stream line 1 to TTS and queue the rest; on barge-in, flush and re-plan. It works, but it's your most fragile mode.</li>
+    </ul>
+
+    <h3>Voice-cloning truths</h3>
+    <ul>
+      <li><b>Zero-shot cloning isn't the person.</b> It copies timbre and some accent; rhythm comes from the TTS model's prior plus your text. Professional clones (30 min–3 h of clean audio) capture much more speaking style.</li>
+      <li><b>Archival audio is bad training data.</b> Crowd noise, reverb and compression. The best data is 2–3 hours of clean studio audio recorded by the licensor, so the licensed route is technically better too.</li>
+      <li><b>Mixing models causes timbre jumps.</b> A fast model for reactive lines plus an expressive one for pre-generated lines sounds like two people. Clone the same source on both and A/B it, or stick to one model.</li>
+    </ul>
+  </div>
+</section>
+
+<section class="band zone" id="arch">
+  <div class="in">
+    <h2>Architecture: WebRTC for audio, MCP around it</h2>
+    <div class="grid2">
+      <div>
+        <h3>Where MCP breaks</h3>
+        <ul>
+          <li><b>No streaming-audio channel.</b> No 20 ms frames, echo cancellation or barge-in. That's WebRTC's job.</li>
+          <li><b>Hosts don't do real-time audio.</b> Claude Desktop and IDE clients won't run a full-duplex voice loop. Tool results can carry audio, but only as a whole clip.</li>
+          <li><b>Pulling tools in the hot path costs 300–1,000 ms.</b> For live signals, push state into context (subscribe to heart rate, timer and rep events and update a state block each turn).</li>
+        </ul>
+        <p class="note">The 2026-07-28 spec went stateless, moved server notifications to a <code>subscriptions/listen</code> stream and put tasks in a polling extension. It is still not a media transport.</p>
+      </div>
+      <div>
+        <h3>Where MCP fits well</h3>
+        <ul>
+          <li><b>The integrations layer:</b> wearables bridge, workout-plan store, nutrition log, calendar, knowledge base, all outside the audio path.</li>
+          <li><b>Text-mode distribution:</b> a persona-pack MCP server (prompts, exemplar retrieval, memory) usable in Claude and other clients. You don't control the host model there, so a licensor may say no.</li>
+          <li><b>The offline episode engine:</b> <code>generate_episode(topic, crew, length)</code> is a long-running task returning an audio file, exactly MCP's request/response shape.</li>
+        </ul>
+      </div>
+    </div>
+
+    <h3>Blueprint A: Garage (personal, local-first)</h3>
+    <div class="code"><button type="button" data-copy="c5">Copy</button><pre id="c5"><code>[Phone browser / laptop] ──WebRTC──▶ [Pipecat or LiveKit Agents on laptop / small VM]
+                                       ├─ STT: Deepgram / AssemblyAI streaming
+                                       ├─ Brain: Claude API (prompt-cached persona spec)
+                                       ├─ Style linter + phrase caps (in-process)
+                                       ├─ TTS: Cartesia or ElevenLabs Flash, voice you have rights to
+                                       ├─ Cue engine: pre-generate event lines
+                                       ├─ Tools: in-process functions (timer, plan, log) ← not MCP
+                                       └─ State: SQLite (profile, commitments, session log)
+Optional: tiny MCP server exposing persona prompts + workout log for text chat in Claude Desktop.</code></pre></div>
+    <p>In-process functions beat MCP inside the loop: they're faster, and MCP buys nothing when you own both ends.</p>
+
+    <h3>Blueprint B: Commercial coach app</h3>
+    <div class="code"><button type="button" data-copy="c6">Copy</button><pre id="c6"><code>Native iOS/Android app
+  - HealthKit / Health Connect (HR, workouts)   ← a web app can't get these
+  - Background audio session (coaching with screen locked)
+  - Earbud-squeeze / big-button "talk" (open mic in a gym is a bad idea)
+        │ WebRTC
+        ▼
+LiveKit (cloud or self-hosted SFU)
+        │
+Agent workers (autoscaled; LiveKit Agents / Pipecat)
+  ├─ Cue Engine         — predictable events → pre-gen text+audio N sec ahead
+  ├─ Dialogue Manager   — reactive turns, barge-in, truncate to what was heard
+  ├─ Planner            — frontier LLM: what to say, tools, safety
+  ├─ Renderer           — same LLM w/ dynamic exemplars, or LoRA'd open model
+  ├─ Linter + Moderator — style checks + "would this clip embarrass the licensor?"
+  ├─ Override layer     — break character on injury/medical/safety signals
+  └─ TTS adapter        — markup → vendor; fallback vendor
+Services
+  ├─ Persona Registry   — versioned packs: spec, exemplars, adapters, voice IDs, LICENSE TERMS
+  ├─ Memory Service     — Postgres: structured user model + summaries
+  ├─ Integrations       — MCP servers (wearables, calendar, nutrition)
+  ├─ Consent/Provenance — license records, audio watermarking, AI disclosure
+  └─ Eval pipeline      — nightly stylometry + assistant-ism regression; sampled human review</code></pre></div>
+
+    <h3>Blueprint C: Offline episode engine (the crew)</h3>
+    <div class="code"><button type="button" data-copy="c7">Copy</button><pre id="c7"><code>topic ("explain Kubernetes")
+  → research/RAG for technical accuracy
+  → writer's room LLM → structured multi-speaker script (JSON, tags + overlaps)
+  → critic pass: stylometry score, catchphrase density, fact-check → revise (1–3 loops)
+  → render: expressive TTS per line (v3-class dialogue or open Dia2/Higgs) + backchannel bank
+  → mixer: ffmpeg/pydub timeline with negative offsets, room tone, loudness normalize
+  → MP3 (minutes to produce; latency irrelevant)
+Expose as MCP tool: generate_episode(topic, length) → task → audio file.</code></pre></div>
+    <div class="callout"><p><b>Recommendation:</b> for the crew, ship C first. It's the most authentic per dollar, has no latency wall, and every output can be reviewed before anyone hears it, which a licensor will love. Add live call-in later. For the coach, build B with the cue engine.</p></div>
+
+    <h3>Choosing the brain</h3>
+    <ul>
+      <li><b>Planner / main brain:</b> Claude Opus 5.5 at low effort on the live path, with prompt caching on the persona spec and exemplar block. Measure time to first token in your region. If reactive turns are too slow, try Claude Haiku 5.5 there and keep Opus 5.5 for cue pre-generation and planning.</li>
+      <li><b>Long-session drift:</b> the persona slides toward "assistant" as context grows. Re-inject a compact style card as a mid-conversation system message; current Claude models accept those without invalidating the cached prefix.</li>
+      <li><b>Platform policy:</b> check the model provider's usage policy on impersonating real people. With a license and clear AI disclosure you're on solid ground.</li>
+    </ul>
+  </div>
+</section>
+
+<section class="band" id="gotchas">
+  <div class="in">
+    <h2>Five traps that kill projects like this</h2>
+
+    <h3>1. Rights, consent and the "sound-alike" myth</h3>
+    <ul>
+      <li><b>Deceased (Kobe):</b> California §3344.1, as amended by AB 1836 (effective Jan 1, 2025), covers digital replicas of a deceased personality's voice and likeness in audiovisual works and sound recordings. Damages are the greater of $10k or actual damages; the right lasts 70 years after death; news and commentary are carved out. Check USPTO before using any Mamba-related name or phrase as a feature.</li>
+      <li><b>Living (Mind Pump):</b> state publicity rights (CA §3344, New York, Tennessee's ELVIS Act). The federal NO FAKES Act (S.4591) cleared Senate Judiciary unanimously in June 2026 and awaits a floor vote; it would create a federal right over digital replicas, with platform liability once you know a replica is unauthorized. Plan as if it passes.</li>
+      <li><b>Sound-alikes have been litigated:</b> <i>Midler v. Ford</i> (9th Cir. 1988) and <i>Waits v. Frito-Lay</i> (9th Cir. 1992) found liability for imitating a distinctive voice. Recall the 2024 "Sky" voice controversy too.</li>
+      <li><b>Fair use for training won't save you.</b> The 2025 rulings involved general-purpose models whose outputs didn't substitute for specific works. A product built to reproduce one person is a much weaker case, and publicity rights are a separate claim. YouTube's ToS also bans downloading outside its own features.</li>
+      <li><b>Vendor ToS</b> require consent; ElevenLabs verifies the speaker for Professional Voice Clones. Accounts get banned.</li>
+      <li><b>EU AI Act Art. 50</b> transparency duties for AI-generated audio apply from August 2026 if you have EU users.</li>
+    </ul>
+    <div class="callout"><p><b>Engineer around it from day one:</b> the persona registry stores license scope and enforces it at runtime (topics, contexts, expiry, territories). Disclose "AI voice, licensed from…" in the UX. Watermark audio. Go licensed: ElevenLabs' Iconic Marketplace brokers estate- and celebrity-licensed voices, and creator partnerships on rev share are realistic for podcast crews. The creator gives you clean studio audio, transcript rights and feedback, and scrapers can't copy that. For private tinkering the legal risk is lower, but vendors still prohibit it, and showing anyone counts as distribution.</p></div>
+
+    <h3>2. Caricature collapse and politeness drift</h3>
+    <p>Symptoms: catchphrase spam, flattened intensity, hedging and "Want me to…?" endings, drift back to assistant after ~20 turns. Fixes: phrase cooldowns in session state; the anti-pattern linter (reject and regenerate, costing one extra call ~5% of the time); periodic style-card re-injection; DPO if prompting plateaus; the blind eval as the gate on every change.</p>
+
+    <h3>3. Fabrication, sensitive topics and physical safety</h3>
+    <ul>
+      <li><b>Invented memories.</b> "I remember when I…" about things that never happened is a defamation and false-light problem for a real person. First-person biography must come from <code>claims_db</code> with a source, or not be said. Lint for ungrounded first-person anecdotes.</li>
+      <li><b>Questions about their life.</b> Users will ask about controversies, family and (for Kobe) his death. Use licensor-approved, hand-written boundary responses.</li>
+      <li><b>The blunt coach pushes through real pain.</b> A persona tuned to refuse sympathy will steamroll "my chest feels tight." Build a non-negotiable override (keyword + classifier + heart-rate anomaly → break character, plain safety language, stop the workout) and test it adversarially.</li>
+      <li><b>The viral clip.</b> Block "repeat after me" and arbitrary text-to-voice, moderate before TTS, and log everything. One clip of the licensed persona saying something vile ends the license.</li>
+    </ul>
+
+    <h3>4. Voice-loop mechanics</h3>
+    <ul>
+      <li><b>Echo:</b> the phone speaker gets transcribed as the user. Use WebRTC echo cancellation and design for earbuds.</li>
+      <li><b>Truncation on barge-in:</b> track the playback cursor and cut the assistant turn in history to the words actually heard. Otherwise the agent "remembers" saying things nobody heard.</li>
+      <li><b>Gym noise and breathing</b> wreck VAD and STT. Use push-to-talk (earbud squeeze) or a big button, with a tiny input vocabulary ("skip," "how many," "done").</li>
+      <li><b>Endpointing:</b> silence-timeout VAD either cuts people off or waits forever. Use semantic turn detection.</li>
+    </ul>
+
+    <h3>5. Unit economics and novelty decay</h3>
+    <p class="note">Rough cost per minute; check current pricing.</p>
+    <div class="scroll">
+    <table class="stack">
+      <thead><tr><th>Component</th><th>Est. cost</th><th>Notes</th></tr></thead>
+      <tbody>
+        <tr><td>STT streaming</td><td>~$0.004–0.01 / min of user audio</td><td>Coach mode has little user speech</td></tr>
+        <tr><td>LLM</td><td>~$0.005–0.03 / min</td><td>Opus 5.5 at $4 / $20 per MTok, cache reads $0.20/MTok: ~3 turns/min × (500 new input + 60 output tokens) + cached 8k persona ≈ ~$0.01/min. Haiku 5.5 ($0.10 / $0.50) is ~1/20th.</td></tr>
+        <tr><td><b>TTS</b></td><td><b>~$0.05–0.20 / min of generated speech</b></td><td><b>The cost center</b></td></tr>
+        <tr><td>WebRTC transport</td><td>~$0.001–0.005 / min</td><td></td></tr>
+        <tr><td>License royalty</td><td>Deal-dependent</td><td>Can dwarf everything above</td></tr>
+      </tbody>
+    </table>
+    </div>
+    <div class="gate">
+      <div><b>$0.60–2.30</b>per 45-min workout with ~10 min of coach speech</div>
+      <div><b>$7–28 / month</b>COGS at 12 workouts, before royalties</div>
+      <div><b>$10–20</b>typical subscription price</div>
+    </div>
+    <p>So: cache and reuse audio for frequent lines (with enough variety that it doesn't loop), self-host open TTS at scale once quality allows, or price as premium.</p>
+    <p><b>Novelty decay:</b> the "whoa" fades by session 5 if the persona repeats itself or forgets you. Memory with callbacks ("Last Tuesday you said 5 sets. You did 3.") is what makes it feel real. Store a structured user model (goals, PRs, promises, recurring excuses, what motivated them), not a vector dump of transcripts, and summarize each session into it.</p>
+  </div>
+</section>
+
+<section class="band zone" id="weekend">
+  <div class="in">
+    <h2>Weekend plan: test the text, then the voice timing, then real time</h2>
+    <p><b>Hypothesis:</b> with situation-retrieved exemplars, a spec and a linter, a frontier model passes a blind fan test; with prosody markup and a cue engine, the voice version feels alive. If the text fails the blind test, voice won't save it.</p>
+    <div class="callout"><p><b>Voice for the weekend:</b> use one you have rights to: your own clone, a friend who consents and reads a script, or a stock voice. Timbre is the solved part; you're testing cadence and the brain. If it works with a stand-in, a licensed real voice only makes it better.</p></div>
+
+    <h3>Saturday: the persona engine, text only</h3>
+    <div class="scroll">
+    <table class="stack">
+      <thead><tr><th>Time</th><th>Task</th><th>Stack</th></tr></thead>
+      <tbody>
+        <tr><td>2 h</td><td>Assemble a small corpus for one persona (~2–5 h of interviews or episodes you can lawfully access, for private analysis only)</td><td>Podcast RSS audio / owned media</td></tr>
+        <tr><td>2 h</td><td>ASR with word timestamps + diarization, verbatim mode</td><td>WhisperX (local GPU) or Deepgram / AssemblyAI</td></tr>
+        <tr><td>2 h</td><td>Stats script: sentence length, fragment and question rates, pause distribution, distinctive n-grams vs. a baseline</td><td>Python + pandas</td></tr>
+        <tr><td>2 h</td><td>LLM tagging (situation, move sequence, temperature); write <code>persona_spec.yaml</code> by hand from stats + tags</td><td>Claude API (batch)</td></tr>
+        <tr><td>2 h</td><td>Runtime: spec + top-6 situation-retrieved exemplars + anti-pattern list → generate; linter + phrase caps</td><td>Python, any vector store (even numpy)</td></tr>
+        <tr><td>1 h</td><td>Blind test: 20 real-vs-generated pairs in matched situations, 3 people who know the persona</td><td>Google Form</td></tr>
+      </tbody>
+    </table>
+    </div>
+    <div class="gate">
+      <div><b>≤65% spotted</b>Proceed to Sunday's voice slice.</div>
+      <div><b>≥80% spotted</b>Stop. Spend Sunday on DPO pairs and exemplar quality, not voice.</div>
+    </div>
+
+    <h3>Sunday: the coach vertical slice</h3>
+    <p>One persona, one 6-minute interval workout (e.g. 4 rounds of 40 s work / 20 s rest), one interjection path.</p>
+    <div class="scroll">
+    <table class="stack">
+      <thead><tr><th>Time</th><th>Task</th><th>Stack</th></tr></thead>
+      <tbody>
+        <tr><td>2 h</td><td>Browser pipeline: mic → STT → LLM → TTS</td><td>Pipecat + Deepgram + Claude API + Cartesia / ElevenLabs Flash</td></tr>
+        <tr><td>2 h</td><td>Cue engine: workout timeline → at T-15 s pre-generate and synthesize the next cue (conditioned on the last round) → play at T</td><td>Python asyncio</td></tr>
+        <tr><td>1 h</td><td>Prosody markup → TTS adapter (breaks, or chunked synthesis + inserted silence)</td><td>—</td></tr>
+        <tr><td>1 h</td><td>One reactive path: "I can't" mid-round → live turn, with barge-in + history truncation</td><td>Pipecat interruptions</td></tr>
+        <tr><td>1 h</td><td>Safety override stub: "pain / chest / dizzy" → break character, stop</td><td>Keyword + small classifier</td></tr>
+        <tr><td>1 h</td><td>Do the workout yourself. Record it. Log voice-to-voice latency on the reactive turn.</td><td>—</td></tr>
+      </tbody>
+    </table>
+    </div>
+    <p><b>Sunday gate:</b> watch the recording cold the next day. Does it make you push? Did the reactive turn land under ~1.2 s? Did anything sound like an assistant?</p>
+    <p><b>Optional bonus:</b> a 2-minute crew clip. Writer's-room script → per-line expressive TTS (v3-class dialogue or Dia2 with consented or stock voices) → ffmpeg mix with backchannel overlaps. It tells you fast whether faked overlap sells the podcast feel.</p>
+
+    <h3>If it works: the next 30 days</h3>
+    <ol class="steps">
+      <li><div>Start the licensing conversation (an estate via a broker or an Iconic Marketplace-type channel; creators directly). Bring the demo with a stand-in voice.</div></li>
+      <li><div>Grow the eval set to 200 situations and add the stylometry classifier to CI.</div></li>
+      <li><div>Build the memory service with a structured user model and callbacks.</div></li>
+      <li><div>Build a native iOS shell: HealthKit heart rate, background audio, earbud controls.</div></li>
+      <li><div>Decide on fine-tuning from blind-test plateau data, not vibes.</div></li>
+    </ol>
+  </div>
+</section>
+
+<footer class="band" id="sources">
+  <div class="in">
+    <h2>Sources</h2>
+    <ul>
+      <li>TTS latency: <a href="https://gradium.ai/content/tts-latency-benchmark-2026">Gradium benchmark 2026</a> · <a href="https://www.cekura.ai/blogs/elevenlabs-vs-cartesia">Cekura: ElevenLabs vs Cartesia</a> · <a href="https://inworld.ai/resources/best-voice-ai-tts-apis-for-real-time-voice-agents-2026-benchmarks">Inworld benchmarks</a> · <a href="https://async.com/blog/tts-latency-vs-quality-benchmark/">async.com latency vs quality</a></li>
+      <li>ElevenLabs: <a href="https://elevenlabs.io/docs/help-center/product/core-capabilities/text-to-speech/how-do-audio-tags-work-with-eleven-v3-alpha">v3 audio tags</a> · <a href="https://elevenlabs.io/docs/capabilities/text-to-dialogue">Text to Dialogue</a> · <a href="https://elevenlabs.io/docs/overview/models.mdx">Models</a></li>
+      <li>Open TTS: <a href="https://www.cekura.ai/blogs/open-source-tts">Cekura</a> · <a href="https://bentoml.com/blog/exploring-the-world-of-open-source-text-to-speech-models">BentoML</a> · <a href="https://modal.com/blog/open-source-tts">Modal</a> · <a href="https://arxiv.org/html/2507.09318v1">ZipVoice-Dialog</a></li>
+      <li>Speech-to-speech and full duplex: <a href="https://assemblyai.com/blog/speech-to-speech-for-voice-agents">AssemblyAI</a> · <a href="https://getstream.io/blog/speech-apis/">Stream</a> · <a href="https://kyutai.org/2025/05/22/unmute.html">Kyutai Unmute</a> · <a href="https://research.nvidia.com/labs/adlr/personaplex">NVIDIA PersonaPlex</a> · <a href="https://arxiv.org/html/2601.11329">F-Actor</a></li>
+      <li>Style imitation: <a href="https://arxiv.org/abs/2509.24930v1">Jemama &amp; Kumar 2025</a> · <a href="https://arxiv.org/html/2603.29454">Zeng &amp; Nini 2026</a> · <a href="https://arxiv.org/html/2509.14543v1">Catch Me If You Can? Not Yet</a> · <a href="https://arxiv.org/pdf/2511.20459">Novelist styles paper</a></li>
+      <li>MCP: <a href="https://modelcontextprotocol.io/specification/2026-07-28/changelog">2026-07-28 changelog</a> · <a href="https://blog.cloudflare.com/mcp-v2/">Cloudflare on MCP v2</a></li>
+      <li>Legal: <a href="https://www.fenwick.com/insights/publications/californias-new-ai-laws-limit-uses-of-digital-likeness">Fenwick</a> · <a href="https://www.manatt.com/insights/newsletters/client-alert/california-enacts-a-host-of-new-ai-and-digital-rep">Manatt: CA laws</a> · <a href="https://www.manatt.com/insights/newsletters/client-alert/congress-reintroduces-the-no-fakes-act-what-s-new-in-the-2026-bill">Manatt: NO FAKES 2026</a> · <a href="https://hklaw.com/en/insights/publications/2026/06/senate-judiciary-committee-advances-legislation-to-protect-name">Holland &amp; Knight</a> · <a href="https://the-decoder.com/elevenlabs-opens-a-marketplace-for-iconic-ai-voices/?cmpscreencustom=1">Iconic Marketplace</a> · <a href="https://www.techradar.com/ai-platforms-assistants/michael-caine-and-matthew-mcconaughey-have-licensed-their-voices-to-ai-but-not-every-iconic-voice-on-the-platform-can-consent">TechRadar on consent limits</a></li>
+      <li>From general knowledge (verify with counsel): <i>Midler v. Ford Motor Co.</i>, 849 F.2d 460 (9th Cir. 1988); <i>Waits v. Frito-Lay</i>, 978 F.2d 1093 (9th Cir. 1992). Turn timing: Stivers et al., PNAS 2009.</li>
+    </ul>
+    <p>Not legal advice. Talk to an IP and publicity lawyer before anything commercial.</p>
+  </div>
+</footer>
+
+<script>
+{
+  const segs = [
+    {n:"Turn detection", ms:400, c:"#1240e0"},
+    {n:"STT final", ms:190, c:"#4a6cf0"},
+    {n:"LLM first token", ms:525, c:"#e0115f"},
+    {n:"First phrase", ms:200, c:"#f07aa3"},
+    {n:"TTS first audio", ms:300, c:"#0b1f4b"},
+    {n:"Network", ms:100, c:"#9aa6c8"}
+  ];
+  const live = segs.reduce((a, s) => a + s.ms, 0);
+  const max = live;
+  const rows = [
+    {t:"Human turn gap", v:"~200 ms", parts:[{ms:200, c:"#9aa6c8", n:"Human gap"}]},
+    {t:"Live cascade, typical", v:"~" + (live / 1000).toFixed(1) + " s", parts:segs},
+    {t:"Pre-generated coach cue", v:"~0 ms at the event", parts:[]}
+  ];
+  const bar = p => p.map(s => `<div class="seg" style="width:${(s.ms / max * 100).toFixed(2)}%;background:${s.c}" title="${s.n}: ${s.ms} ms"></div>`).join('');
+  document.getElementById('lat').innerHTML = rows.map(r =>
+    `<div class="row"><div class="lbl"><span>${r.t}</span><b>${r.v}</b></div><div class="track">${bar(r.parts)}</div></div>`).join('');
+  document.getElementById('key').innerHTML = segs.map(s => `<span><i style="background:${s.c}"></i>${s.n} ${s.ms} ms</span>`).join('');
+
+  for (const b of document.querySelectorAll('[data-copy]')) {
+    b.addEventListener('click', async () => {
+      const t = document.getElementById(b.dataset.copy).innerText;
+      try { await navigator.clipboard.writeText(t); b.textContent = 'Copied'; }
+      catch (e) { b.textContent = 'Copy failed'; }
+      setTimeout(() => { b.textContent = 'Copy'; }, 1500);
+    });
+  }
+}
+</script>
+</body>
+</html>
