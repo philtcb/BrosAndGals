@@ -1,0 +1,517 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Voice persona methods compared</title>
+<meta name="claude:search" content="A research comparison of how natural-sounding AI celebrity voice videos are made with open-source tools such as RVC, Applio, GPT-SoVITS, Seed-VC and IndexTTS2, set against a persona-engine plan, ending in a combined best-of-both pipeline. Each section has a TL;DR, plain-English input to tools to output flows, and technical details, with clickable glossary terms. Styled as an engineering datasheet with a cobalt title strip.">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600&family=Space+Grotesk:wght@600&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#0a0d18);--ink:light-dark(#0b0b0f,#e8ebf5);--mute:light-dark(#4a4f60,#a3a9bd);--zone:light-dark(#eef2ff,#131a33);--line:light-dark(#d5dcf5,#26304f);--acc:light-dark(#1240e0,#7d97ff);--hum:light-dark(#c40d52,#ff7aa8);--strip:#1240e0}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html{scroll-padding-top:72px}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.6 Inter,system-ui,-apple-system,Segoe UI,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:"Space Grotesk",Inter,system-ui,sans-serif;font-weight:600;line-height:1.1;margin:0 0 .5em}
+h1{font-size:clamp(32px,6vw,52px);line-height:1.05}
+h2{font-size:clamp(24px,3.6vw,34px)}
+h3{font-size:19px;margin-top:1.8em}
+p,li{max-width:72ch}
+a{color:var(--acc)}
+a.t{color:inherit;text-decoration:underline dotted var(--acc);text-decoration-thickness:2px;text-underline-offset:3px}
+a.t:hover,a.t:focus-visible{color:var(--acc)}
+.band{padding-block:clamp(28px,4vw,64px);padding-left:max(5vw,16px,env(safe-area-inset-left,0px));padding-right:max(5vw,16px,env(safe-area-inset-right,0px))}
+.in{max-width:1240px;margin:0 auto}
+.strip{background:var(--strip);color:#fff;padding-bottom:28px}
+.strip p{color:#dfe6ff;margin:.4em 0 0}
+.strip a.t{text-decoration-color:#fff}
+nav.scroll{display:flex;gap:6px;overflow-x:auto;padding:8px max(5vw,16px);background:var(--zone);border-bottom:1px solid var(--line)}
+nav.scroll a{flex:none;text-decoration:none;color:var(--ink);font-size:14px;padding:10px 12px;border-radius:8px;min-height:44px;display:flex;align-items:center}
+nav.scroll a:hover,nav.scroll a:focus-visible{background:var(--bg);outline:2px solid var(--acc)}
+@media(min-width:900px){nav.scroll{position:sticky;top:0;z-index:5}}
+.zone{background:var(--zone)}
+.tldr{border:2px solid var(--acc);border-radius:10px;padding:14px 18px;margin:0 0 20px;background:var(--bg);max-width:85ch}
+.tldr b:first-child{display:block;font-family:"Space Grotesk",sans-serif;color:var(--acc);margin-bottom:4px}
+.tldr ul{margin:.3em 0 0;padding-left:1.2em}
+.lvl{font:600 14px Inter,sans-serif;color:var(--mute);margin:22px 0 6px}
+.matrix{display:grid;grid-template-columns:minmax(0,1.1fr) repeat(3,minmax(0,1fr));gap:6px;margin-top:18px}
+.matrix div{padding:10px;border-radius:8px;font-size:14px;line-height:1.35}
+.matrix .h{font-family:"Space Grotesk",sans-serif;font-size:15px;background:transparent;padding:6px 4px}
+.matrix .r{font-weight:600;background:transparent;padding:10px 4px}
+.c-h{background:var(--hum);color:#fff}
+.c-a{background:var(--acc);color:#fff}
+:root[data-theme=dark] .c-h,:root[data-theme=dark] .c-a{color:#0a0d18}
+@media(prefers-color-scheme:dark){:root:not([data-theme=light]) .c-h,:root:not([data-theme=light]) .c-a{color:#0a0d18}}
+.c-m{background:var(--acc);box-shadow:inset 10px 0 0 var(--hum);padding-left:18px!important;color:#fff}
+:root[data-theme=dark] .c-m{color:#0a0d18}
+@media(prefers-color-scheme:dark){:root:not([data-theme=light]) .c-m{color:#0a0d18}}
+.legend{display:flex;flex-wrap:wrap;gap:6px 16px;font-size:13px;color:var(--mute);margin-top:10px}
+.legend i{display:inline-block;width:12px;height:12px;border-radius:3px;margin-right:5px;vertical-align:-1px}
+@media(max-width:600px){.matrix{grid-template-columns:minmax(0,.9fr) repeat(3,minmax(0,1fr));gap:4px}.matrix div{font-size:12.5px;padding:7px}.matrix .h{font-size:13px}}
+.flow{list-style:none;padding:0;margin:10px 0 18px;display:grid;gap:10px}
+.flow li{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.2fr) minmax(0,1fr);gap:0;border:1px solid var(--line);border-radius:10px;overflow:hidden;max-width:none;background:var(--bg)}
+.flow li>div{padding:10px 12px;font-size:15px;line-height:1.45}
+.flow li>div::before{display:block;font:600 12.5px Inter,sans-serif;color:var(--mute);margin-bottom:2px}
+.flow .i::before{content:"Input"}
+.flow .x{background:var(--zone);border-inline:1px solid var(--line)}
+.flow .x::before{content:"Tool(s)"}
+.flow .o::before{content:"Output"}
+@media(max-width:640px){.flow li{grid-template-columns:1fr}.flow .x{border-inline:0;border-block:1px solid var(--line)}}
+.flowname{font-weight:600;margin:16px 0 4px}
+.scroll{overflow-x:auto}
+table{border-collapse:collapse;width:100%;font-size:15px;margin:12px 0 4px}
+th,td{text-align:left;vertical-align:top;padding:9px 10px;border-bottom:1px solid var(--line)}
+th{font-family:"Space Grotesk",Inter,sans-serif;font-weight:600;background:var(--zone)}
+.zone th{background:var(--bg)}
+.win{color:var(--acc);font-weight:600}
+details{border:1px solid var(--line);border-radius:10px;padding:0 14px;margin:10px 0;background:var(--bg)}
+summary{cursor:pointer;font-weight:600;min-height:44px;display:flex;align-items:center}
+summary:focus-visible{outline:2px solid var(--acc)}
+pre{overflow-x:auto;background:var(--zone);border:1px solid var(--line);border-radius:8px;padding:14px;font-size:13.5px;line-height:1.5;margin:0}
+code{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;overflow-wrap:anywhere}
+.code{margin:12px 0}
+.code button{display:block;margin:0 0 6px auto}
+button{font:600 14px Inter,sans-serif;min-height:44px;padding:0 16px;border-radius:8px;border:1px solid var(--line);background:var(--bg);color:var(--ink);cursor:pointer}
+button:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+.callout{border-left:4px solid var(--hum);background:var(--zone);padding:12px 16px;border-radius:0 8px 8px 0;margin:16px 0;max-width:85ch}
+.zone .callout{background:var(--bg)}
+.note{font-size:14px;color:var(--mute)}
+dl.gl{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,340px),1fr));gap:12px;margin:0}
+dl.gl div{border:1px solid var(--line);border-radius:10px;padding:12px 14px;background:var(--bg);scroll-margin-top:80px}
+dl.gl div:target{outline:3px solid var(--acc)}
+dt{font-family:"Space Grotesk",sans-serif;font-size:17px}
+dd{margin:4px 0 0;font-size:15px}
+#back{position:fixed;right:max(16px,env(safe-area-inset-right,0px));bottom:max(16px,env(safe-area-inset-bottom,0px));z-index:10;background:var(--acc);color:#fff;border:0;box-shadow:0 4px 14px rgba(0,0,0,.25);display:none}
+:root[data-theme=dark] #back{color:#0a0d18}
+@media(prefers-color-scheme:dark){:root:not([data-theme=light]) #back{color:#0a0d18}}
+footer{font-size:14px;color:var(--mute)}
+footer li{margin-bottom:6px}
+@media(max-width:600px){table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px;border-bottom:1px solid var(--line)}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:8em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;white-space:normal;font-weight:600;color:var(--mute)}.stack td:empty{display:none}}
+@media(prefers-reduced-motion:no-preference){html{scroll-behavior:smooth}}
+</style>
+<script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
+</head>
+<body>
+
+<header class="band strip">
+  <div class="in">
+    <h1>Voice persona methods compared</h1>
+    <p>How the natural-sounding AI celebrity videos are actually made, what the open-source tools on Hugging Face and GitHub do under the hood, how that compares with the persona-engine plan, and the best-of-both pipeline for a private personal project.</p>
+    <p class="note" style="color:#dfe6ff">Researched December 2026. Open-source voice tools release new versions every few months, so check each repo's README before installing. Tap any <a class="t" href="#g-glossary">dotted term</a> to jump to its explanation; a "Back" button then returns you to where you were.</p>
+  </div>
+</header>
+
+<nav class="scroll" aria-label="Sections">
+  <a href="#summary">Summary</a><a href="#viral">How viral videos are made</a><a href="#tools">The tools</a><a href="#compare">Compared</a><a href="#hybrid">Best-of-both pipeline</a><a href="#order">Build order</a><a href="#g-glossary">Glossary</a><a href="#sources">Sources</a>
+</nav>
+
+<!-- SUMMARY -->
+<section class="band zone" id="summary">
+  <div class="in">
+    <h2>The natural sound comes from a human performance; the AI only swaps the voice</h2>
+    <div class="tldr"><b>TL;DR</b>
+      <ul>
+        <li>You're right that the methods are mature. But most viral clips that sound natural use <b><a class="t" href="#g-vc">voice conversion</a></b>, not <a class="t" href="#g-tts">text-to-speech</a>: a person performs the lines, and a model like <a class="t" href="#g-rvc">RVC</a> swaps in the celebrity's <a class="t" href="#g-timbre">timbre</a>. The rhythm, pauses and emotion are a real human's.</li>
+        <li>Most of the rest are written by a person (or ChatGPT), voiced with a cloned TTS, then <b><a class="t" href="#g-cherry">cherry-picked</a></b> and edited heavily, often under a music bed that hides flaws.</li>
+        <li>My earlier plan automates every layer, which is why it needs all those style-mining steps. Their stack wins on sound quality; mine wins on running without a human in the loop.</li>
+        <li><b>The best of both:</b> chain an expressive TTS model into an RVC-style voice converter trained on your clips, generate several takes and auto-score them, and keep my trained "brain" for the words. For pre-scripted content you can even perform the lines yourself.</li>
+      </ul>
+    </div>
+    <h3 style="margin-top:6px">Who supplies each layer</h3>
+    <div class="matrix" role="table" aria-label="Who supplies each layer in three approaches">
+      <div class="h" role="columnheader"></div>
+      <div class="h" role="columnheader">Viral videos</div>
+      <div class="h" role="columnheader">My earlier plan</div>
+      <div class="h" role="columnheader">Best of both</div>
+
+      <div class="r" role="rowheader">Words (the brain)</div>
+      <div class="c-h">Human writer, sometimes ChatGPT</div>
+      <div class="c-a">Trained style model + planner</div>
+      <div class="c-a">Trained style model + planner</div>
+
+      <div class="r" role="rowheader">Rhythm and emotion</div>
+      <div class="c-h">Human performer, or TTS + many takes</div>
+      <div class="c-a">Pause markup + fine-tuned TTS</div>
+      <div class="c-m">Expressive TTS with tone refs; you perform for scripted content</div>
+
+      <div class="r" role="rowheader">Voice identity</div>
+      <div class="c-a">RVC model or cloned TTS</div>
+      <div class="c-a">Fine-tuned TTS</div>
+      <div class="c-a">TTS then RVC trained on your clips</div>
+
+      <div class="r" role="rowheader">Quality control</div>
+      <div class="c-h">Human picks takes, edits, adds music</div>
+      <div class="c-a">Automatic evals</div>
+      <div class="c-m">Auto-scored takes; you pick in offline mode</div>
+    </div>
+    <div class="legend"><span><i style="background:var(--hum)"></i>Done by a person</span><span><i style="background:var(--acc)"></i>Done by AI</span><span><i style="background:var(--acc);box-shadow:inset 4px 0 0 var(--hum)"></i>AI with a person in the loop</span></div>
+  </div>
+</section>
+
+<!-- VIRAL -->
+<section class="band" id="viral">
+  <div class="in">
+    <h2>How the viral celebrity-voice videos are actually made</h2>
+    <div class="tldr"><b>TL;DR</b>
+      <ul>
+        <li>There are three common recipes. <b>Recipe A</b> (most natural): a person reads the script, and a voice changer turns it into the celebrity. <b>Recipe B</b>: script → cloned TTS → heavy editing. <b>Recipe C</b>: a fine-tuned language model writes the script and a cloned voice reads it.</li>
+        <li>All three share the same data prep: strip music and noise with <a class="t" href="#g-uvr">UVR</a>, chop into short clips, auto-transcribe, then a human fixes the transcripts.</li>
+        <li>The hidden ingredient is human effort: writing, performing, picking the best of many takes, and editing.</li>
+      </ul>
+    </div>
+
+    <p class="lvl">In plain English</p>
+    <p>When a clip sounds eerily natural, it's almost always because a real human delivered the lines with real timing. The AI's job was narrow: change what the voice sounds like, not how it's said. When there's no human performer, creators generate the same line many times and keep the best one, then cut, re-time and lay music underneath. You only ever see the winners.</p>
+
+    <p class="flowname">Shared step: building the voice dataset</p>
+    <ol class="flow">
+      <li><div class="i">Interviews, podcasts, videos of the celebrity</div><div class="x">ffmpeg (pull audio), <a class="t" href="#g-uvr">UVR</a> with <a class="t" href="#g-roformer">Roformer</a> or <a class="t" href="#g-roformer">MDX-Net</a> models</div><div class="o">Vocals only, no music or crowd</div></li>
+      <li><div class="i">Clean vocals</div><div class="x">Audio slicer (cuts on silence), loudness normalize, resample to 40–48 kHz</div><div class="o">Hundreds of 3–15 second clips</div></li>
+      <li><div class="i">Clips</div><div class="x"><a class="t" href="#g-asr">ASR</a> (faster-whisper or FunASR), then a human proofreads in the tool's labeling screen</div><div class="o">A list of clip → exact transcript</div></li>
+    </ol>
+
+    <p class="flowname">Recipe A: performance + voice changer (most natural)</p>
+    <ol class="flow">
+      <li><div class="i">10–50 minutes of clean clips of the target</div><div class="x">Train an <a class="t" href="#g-rvc">RVC</a> model in <a class="t" href="#g-applio">Applio</a> (or so-vits-svc)</div><div class="o">A voice model file (.pth) plus a feature <a class="t" href="#g-index">index</a> file</div></li>
+      <li><div class="i">A script (human-written or ChatGPT)</div><div class="x">A person reads it, imitating the target's pacing (an impressionist, or the creator)</div><div class="o">A recording with human rhythm and emotion, in the wrong voice</div></li>
+      <li><div class="i">That recording</div><div class="x">RVC inference: <a class="t" href="#g-f0">pitch</a> tracking with <a class="t" href="#g-rmvpe">RMVPE</a>, <a class="t" href="#g-transpose">transpose</a> to the target's range, index blending</div><div class="o">The same performance in the celebrity's voice</div></li>
+      <li><div class="i">Converted audio + footage</div><div class="x">Video editor; optional <a class="t" href="#g-lipsync">lip sync</a></div><div class="o">The finished clip</div></li>
+    </ol>
+    <p class="note">The hosted version of this is ElevenLabs Voice Changer, which the vendor says carries over "emotions, timing, pacing and pronunciation" from your recording, and which third-party guides sum up as "flat input gives you flat output."</p>
+
+    <p class="flowname">Recipe B: script + cloned TTS + editing</p>
+    <ol class="flow">
+      <li><div class="i">1 to 60+ minutes of transcribed clips</div><div class="x">Fine-tune <a class="t" href="#g-gptsovits">GPT-SoVITS</a> (or clone in ElevenLabs / a newer open model)</div><div class="o">A TTS voice of the target</div></li>
+      <li><div class="i">Script + a 3–10 s <a class="t" href="#g-ref">reference clip</a> in the right mood</div><div class="x">TTS generation, often 5–20 takes per line</div><div class="o">Many candidate readings</div></li>
+      <li><div class="i">Candidate readings</div><div class="x">A human listens and <a class="t" href="#g-cherry">cherry-picks</a>; sometimes runs the result through RVC to tighten the voice</div><div class="o">The best take of each line</div></li>
+      <li><div class="i">Best takes</div><div class="x">Editor: trim gaps, re-time, add a music bed and sound effects</div><div class="o">The finished clip</div></li>
+    </ol>
+
+    <p class="flowname">Recipe C: fine-tuned script model + clone (the "AI podcast" style)</p>
+    <ol class="flow">
+      <li><div class="i">Biography, interviews, transcripts</div><div class="x">Fine-tune a language model on them (Podcast.ai did this for its AI Rogan / Jobs episode)</div><div class="o">A model that writes in the person's style</div></li>
+      <li><div class="i">A topic</div><div class="x">That model writes the episode; a human usually edits it</div><div class="o">A script</div></li>
+      <li><div class="i">Script</div><div class="x">Cloned TTS voices (Play.ht in that case), then editing</div><div class="o">The episode</div></li>
+    </ol>
+
+    <p class="lvl">Tech details</p>
+    <details><summary>How RVC works inside</summary>
+      <p><a class="t" href="#g-rvc">RVC</a> is built on <a class="t" href="#g-vits">VITS</a>. At conversion time it does three things:</p>
+      <ol>
+        <li><b>Strips the speaker out.</b> A <a class="t" href="#g-contentvec">ContentVec / HuBERT</a> encoder turns the input audio into features that describe <i>what</i> is said and largely ignore <i>who</i> says it.</li>
+        <li><b>Retrieves real target sound.</b> For each frame it searches a <a class="t" href="#g-index">Faiss index</a> of features from the target's training clips and blends in the nearest matches. The "index rate" setting controls how much; too high causes artifacts. This is the "retrieval" in the name, and it's why RVC voices sound so close to the target.</li>
+        <li><b>Keeps the melody.</b> It tracks the input's <a class="t" href="#g-f0">pitch curve</a> separately (<a class="t" href="#g-rmvpe">RMVPE</a> is the default and best), shifts it by a <a class="t" href="#g-transpose">transpose</a> amount, and the decoder plus a <a class="t" href="#g-vocoder">vocoder</a> rebuild audio in the target voice.</li>
+      </ol>
+      <p>Because pitch and timing come from the input, RVC copies the input's delivery exactly. That's its strength with a human performer, and its limit when you feed it flat TTS.</p>
+      <p>Data: the RVC FAQ suggests about 10–50 minutes; 5–10 can work for a clean, distinctive voice. The original repo is reportedly no longer maintained; <a class="t" href="#g-applio">Applio</a> is the active RVC-family tool.</p>
+    </details>
+    <details><summary>How GPT-SoVITS works</summary>
+      <p><a class="t" href="#g-gptsovits">GPT-SoVITS</a> is a TTS system in two stages: a GPT-style model predicts speech tokens from text plus a reference clip, and a SoVITS (VITS-family) decoder turns those tokens into audio. It does <a class="t" href="#g-zeroshot">zero-shot</a> cloning from about 5 seconds and <a class="t" href="#g-fewshot">few-shot</a> <a class="t" href="#g-finetune">fine-tuning</a> from about 1 minute. The WebUI bundles the whole Recipe B prep: vocal separation, slicing, ASR and a proofreading screen. Training data is a list in the format <code>vocal_path|speaker_name|language|text</code>. V4 (April 2025) replaced V3. Languages: English, Chinese, Japanese, Korean, Cantonese.</p>
+    </details>
+    <details><summary>How Seed-VC differs from RVC</summary>
+      <p><a class="t" href="#g-seedvc">Seed-VC</a> is a <a class="t" href="#g-zeroshot">zero-shot</a> voice converter built on a <a class="t" href="#g-dit">diffusion transformer</a>. Instead of training a model per voice, it reads a 1–30 second reference clip at conversion time. It can also be fine-tuned. The authors report better speaker similarity than RVCv2 in most cases, but slightly lower audio quality (<a class="t" href="#g-dnsmos">DNSMOS</a>). A real-time mode exists, with about 300 ms algorithm delay plus about 100 ms device delay on a GPU.</p>
+    </details>
+    <details><summary>How the text side is done in hobby and research communities</summary>
+      <ul>
+        <li><b><a class="t" href="#g-card">Character cards</a></b> (SillyTavern-style): a description of the character, a personality summary and a block of example dialogues. It's the community's equivalent of a system prompt plus few-shot examples. Quick to make, and prone to the catchphrase problem.</li>
+        <li><b>Character-LLM</b> (EMNLP 2023): <a class="t" href="#g-sft">fine-tunes</a> a model per character using <a class="t" href="#g-expr">experience reconstruction</a>, meaning scenes generated from the person's biography, plus "protective" scenes that teach the character to not know things it shouldn't.</li>
+        <li><b>RoleLLM / RoleBench</b> (ACL Findings 2024): builds a role profile, uses <a class="t" href="#g-ctxinstruct">Context-Instruct</a> to generate question-answer pairs from the role's own material, prompts a strong model for speaking style, then fine-tunes. Its open 7B models came close to GPT-4 role-play on some measures.</li>
+      </ul>
+    </details>
+  </div>
+</section>
+
+<!-- TOOLS -->
+<section class="band zone" id="tools">
+  <div class="in">
+    <h2>The tools: converters copy delivery, TTS invents it</h2>
+    <div class="tldr"><b>TL;DR</b>
+      <ul>
+        <li><b>Voice converters</b> (RVC/Applio, so-vits-svc, Seed-VC, ElevenLabs Voice Changer) take audio in and change the voice. They're the most natural, but only as expressive as the input.</li>
+        <li><b>TTS models</b> (GPT-SoVITS, IndexTTS2, CosyVoice3, ZONOS3-Mini, VoxCPM2, Qwen3-TTS) take text in. The newer ones control emotion and timing.</li>
+        <li><b>Prep tools</b> (UVR, slicers, faster-whisper/WhisperX, pyannote) are shared by everyone. Your clips go through these first no matter what.</li>
+      </ul>
+    </div>
+
+    <p class="lvl">In plain English</p>
+    <p>Think of it as two kinds of machine. One is a <b>voice costume</b>: you hand it a performance, and it hands back the same performance in someone else's voice. The other is a <b>voice actor</b>: you hand it words and a mood, and it performs them. Costumes sound more real because a person did the acting. Actors are what you need when nobody is there to perform, like when your AI coach answers you live.</p>
+
+    <ol class="flow">
+      <li><div class="i">Audio of someone speaking</div><div class="x">Voice converter (<a class="t" href="#g-rvc">RVC</a>, <a class="t" href="#g-seedvc">Seed-VC</a>)</div><div class="o">Same delivery, target voice</div></li>
+      <li><div class="i">Text + a mood reference clip</div><div class="x">TTS (<a class="t" href="#g-gptsovits">GPT-SoVITS</a>, <a class="t" href="#g-indextts">IndexTTS2</a>, …)</div><div class="o">New speech in the target voice</div></li>
+    </ol>
+
+    <p class="lvl">Tech details</p>
+    <div class="scroll">
+    <table class="stack">
+      <thead><tr><th>Tool</th><th>Type</th><th>Input → output</th><th>Target data</th><th>Strengths</th><th>Watch out for</th></tr></thead>
+      <tbody>
+        <tr><td><b>RVC / Applio</b></td><td>Voice converter, trained per voice</td><td>Speech audio → target voice</td><td>10–50 min (5–10 can work)</td><td>Best voice match; copies delivery exactly; huge community</td><td>Flat input stays flat; original repo unmaintained, so use Applio</td></tr>
+        <tr><td><b>so-vits-svc</b></td><td>Voice converter, trained per voice</td><td>Speech or singing → target voice</td><td>10+ min, low noise</td><td>Strong for singing</td><td>Older; RVC/Applio have more momentum for speech</td></tr>
+        <tr><td><b>Seed-VC</b></td><td>Voice converter, zero-shot or fine-tuned</td><td>Speech + 1–30 s reference → target voice</td><td>A reference clip; fine-tuning optional</td><td>No training to start; better similarity than RVCv2 per its authors</td><td>Slightly lower audio quality than RVCv2 per its authors</td></tr>
+        <tr><td><b>ElevenLabs Voice Changer</b></td><td>Hosted voice converter</td><td>Recording (max 5 min) → voice</td><td>A voice you're allowed to use</td><td>Keeps emotion, timing and accent</td><td>Won't clone someone else's voice; not usable for this project</td></tr>
+        <tr><td><b>GPT-SoVITS</b></td><td>TTS, zero/few-shot</td><td>Text + reference → speech</td><td>5 s zero-shot; 1+ min to fine-tune</td><td>All-in-one WebUI including data prep; very popular for character voices</td><td>Prosody is decent, not as good as a human</td></tr>
+        <tr><td><b>IndexTTS2</b></td><td>TTS, zero-shot</td><td>Text + voice reference + emotion reference or text description → speech</td><td>A reference clip</td><td>Separates <a class="t" href="#g-timbre">timbre</a> from emotion; <a class="t" href="#g-duration">duration control</a></td><td>Check fine-tuning support and license</td></tr>
+        <tr><td><b>CosyVoice3, ZONOS3-Mini, VoxCPM2, Qwen3-TTS, OmniVoice</b></td><td>Newer TTS, zero-shot</td><td>Text + reference → speech</td><td>A reference clip</td><td>Recommended in a Nov 2026 local-TTS roundup (ZONOS3-Mini, VoxCPM2, Qwen3-TTS) for permissive-license cloning</td><td>New; test each on your own voices</td></tr>
+        <tr><td><b>UVR (Roformer / MDX-Net)</b></td><td>Prep: vocal separation</td><td>Mixed audio → vocals + background</td><td>—</td><td>Roformer models give the cleanest vocals</td><td>Slower; for clipped or distorted audio the denoise model can do better</td></tr>
+      </tbody>
+    </table>
+    </div>
+  </div>
+</section>
+
+<!-- COMPARE -->
+<section class="band" id="compare">
+  <div class="in">
+    <h2>Compared: their stack wins on sound, mine wins on autonomy</h2>
+    <div class="tldr"><b>TL;DR</b>
+      <ul>
+        <li><b>Take from them:</b> RVC-style conversion for voice match, UVR Roformer for cleanup, human-proofread transcripts, generating many takes and keeping the best, and a music bed under the coach.</li>
+        <li><b>Keep from mine:</b> the trained brain (situation examples, restyler training, planner), pause markup mined from real timing, tone-sorted reference clips, and automatic scoring. Viral clips have no answer for "talk back to me live."</li>
+        <li><b>Their weak spot is the words.</b> Character cards get you caricature; their best-sounding clips use human writers.</li>
+      </ul>
+    </div>
+
+    <p class="lvl">In plain English</p>
+    <p>Viral creators make one minute of polished, edited audio with a human in every step. You want an AI that talks to you on demand without you editing it. So borrow their audio tricks and keep my plan for the brain and the automation.</p>
+
+    <p class="lvl">Tech details</p>
+    <div class="scroll">
+    <table class="stack">
+      <thead><tr><th>Layer</th><th>Their method</th><th>My earlier plan</th><th>Who wins</th><th>Best-of-both choice</th></tr></thead>
+      <tbody>
+        <tr><td><b>Data cleanup</b></td><td>UVR Roformer/MDX, slicer, ASR + human proofread</td><td>Demucs, WhisperX verbatim, <a class="t" href="#g-diar">diarization</a> + <a class="t" href="#g-spkemb">speaker matching</a></td><td>Tie</td><td>UVR Roformer for separation; WhisperX verbatim + speaker matching; spot-check transcripts by hand</td></tr>
+        <tr><td><b>Words / brain</b></td><td>Human writer, ChatGPT, character cards, or a fine-tuned model (Character-LLM, RoleLLM)</td><td>Move patterns + situation examples + <a class="t" href="#g-restyler">restyler</a> <a class="t" href="#g-lora">LoRA</a> + <a class="t" href="#g-planner">planner</a></td><td class="win">Mine (for autonomy)</td><td>Mine, plus their <a class="t" href="#g-ctxinstruct">Context-Instruct</a> data for knowledge</td></tr>
+        <tr><td><b>Rhythm and emotion</b></td><td>Human performer (A) or TTS + many takes (B)</td><td><a class="t" href="#g-prosody">Pause markup</a> + fine-tuned TTS + tone refs</td><td class="win">Theirs (human)</td><td>Expressive TTS with emotion refs; you perform pre-scripted content</td></tr>
+        <tr><td><b>Voice identity</b></td><td>RVC trained on 10–50 min</td><td>Fine-tuned TTS only</td><td class="win">Theirs</td><td>TTS then RVC: the TTS acts, the RVC model locks in the voice</td></tr>
+        <tr><td><b>Quality control</b></td><td>Human cherry-picking, editing, music bed</td><td>Automatic evals</td><td>Theirs for polish, mine for scale</td><td>N takes per line, auto-scored; you pick for offline content</td></tr>
+        <tr><td><b>Live interaction</b></td><td>None; everything is offline</td><td>Push-to-talk loop</td><td class="win">Mine</td><td>Mine, with a smaller N so it stays responsive</td></tr>
+      </tbody>
+    </table>
+    </div>
+    <div class="callout"><p><b>Pushback on the premise:</b> "lots of natural-sounding videos exist" is true, but it overstates what fully automatic systems do. The clips you've seen are the best of many takes, with a human writer or performer behind most of them. Expect a fully automatic system to land a notch below that, and close the gap with the take-picking step and, for scripted content, your own performance.</p></div>
+  </div>
+</section>
+
+<!-- HYBRID -->
+<section class="band zone" id="hybrid">
+  <div class="in">
+    <h2>Best-of-both pipeline: TTS acts, RVC locks in the voice, a scorer picks the take</h2>
+    <div class="tldr"><b>TL;DR</b>
+      <ul>
+        <li><b>Prep once:</b> UVR → slice → ASR → speaker match → proofread → two datasets (voice and text).</li>
+        <li><b>Train three things:</b> an expressive TTS (fine-tuned GPT-SoVITS or a newer model), an RVC model in Applio, and a LoRA "brain."</li>
+        <li><b>Run:</b> brain writes the line → TTS reads it with a mood reference → RVC converts it → generate 3–8 takes → auto-score → play the best. For pre-scripted workouts and episodes, you can perform the lines and convert them instead.</li>
+      </ul>
+    </div>
+
+    <p class="lvl">In plain English</p>
+    <p>Split the job like a film studio. A writer (the brain) writes in the person's style. An actor (expressive TTS) performs the line in the right mood. A voice costume (RVC trained on your clips) makes it sound exactly like them. An editor (the scorer) keeps the best take. When content is scripted ahead of time, you can be the actor, which is the trick behind the most natural viral clips.</p>
+
+    <p class="flowname">Flow 1: Prep your clips (once)</p>
+    <ol class="flow">
+      <li><div class="i">Your videos and audio files</div><div class="x">ffmpeg</div><div class="o">WAV audio files</div></li>
+      <li><div class="i">WAV files</div><div class="x"><a class="t" href="#g-uvr">UVR</a> (BS-/Mel-<a class="t" href="#g-roformer">Roformer</a> vocals model; denoise model for distorted clips)</div><div class="o">Clean vocal tracks</div></li>
+      <li><div class="i">Clean vocals</div><div class="x">WhisperX (word timestamps, verbatim) + pyannote <a class="t" href="#g-diar">diarization</a> + <a class="t" href="#g-spkemb">speaker matching</a> against 3–5 clips of each target</div><div class="o">Segments labeled by speaker, with word timing</div></li>
+      <li><div class="i">Labeled segments</div><div class="x">Slicer (3–15 s), loudness normalize; proofread in GPT-SoVITS's labeling screen</div><div class="o"><b>Voice dataset:</b> clean single-speaker clips + exact transcripts</div></li>
+      <li><div class="i">Labeled segments with timing</div><div class="x">Script that inserts <a class="t" href="#g-prosody">pause and emphasis marks</a>; an LLM pass tags tone and situation</div><div class="o"><b>Text dataset:</b> conversation turns with rhythm marks and tags</div></li>
+    </ol>
+
+    <p class="flowname">Flow 2: Train the voice (actor + costume)</p>
+    <ol class="flow">
+      <li><div class="i">Voice dataset (30–120 min per person is plenty)</div><div class="x"><a class="t" href="#g-finetune">Fine-tune</a> <a class="t" href="#g-gptsovits">GPT-SoVITS</a>, or try <a class="t" href="#g-indextts">IndexTTS2</a> / CosyVoice3 / ZONOS3-Mini zero-shot first</div><div class="o">The <b>actor</b>: a TTS that performs in roughly their voice</div></li>
+      <li><div class="i">Same voice dataset</div><div class="x">Train <a class="t" href="#g-rvc">RVC</a> in <a class="t" href="#g-applio">Applio</a> (<a class="t" href="#g-rmvpe">RMVPE</a> pitch, 40/48 kHz)</div><div class="o">The <b>costume</b>: a voice model + <a class="t" href="#g-index">index</a></div></li>
+      <li><div class="i">Clips tagged by tone</div><div class="x">Pick about 10 per tone (fired up, calm, joking, teaching, annoyed)</div><div class="o">A <a class="t" href="#g-ref">reference bank</a> for mood control</div></li>
+    </ol>
+
+    <p class="flowname">Flow 3: Train the brain (writer)</p>
+    <ol class="flow">
+      <li><div class="i">Text dataset</div><div class="x">Claude rewrites real lines as neutral versions (<a class="t" href="#g-restyler">restyler pairs</a>); writes questions for monologues (<a class="t" href="#g-backtrans">backtranslation</a>); makes Q&amp;A from their material (<a class="t" href="#g-ctxinstruct">Context-Instruct</a>)</div><div class="o">A mixed training set</div></li>
+      <li><div class="i">Training set</div><div class="x"><a class="t" href="#g-lora">LoRA</a> <a class="t" href="#g-sft">SFT</a> on an 8–32B open model (Unsloth / Axolotl / TRL); optional <a class="t" href="#g-dpo">DPO</a></div><div class="o">The <b>writer</b>: a style model</div></li>
+      <li><div class="i">All transcripts</div><div class="x">Chunk + embed for <a class="t" href="#g-rag">RAG</a></div><div class="o">Searchable "what they've actually said"</div></li>
+    </ol>
+
+    <p class="flowname">Flow 4: Run it, offline mode (workout tracks, crew episodes)</p>
+    <ol class="flow">
+      <li><div class="i">Workout plan or episode topic</div><div class="x">Claude <a class="t" href="#g-planner">planner</a> + <a class="t" href="#g-rag">RAG</a> → your LoRA writer</div><div class="o">A script with speaker, tone and pause marks</div></li>
+      <li><div class="i">Each line + matching tone reference</div><div class="x">TTS (actor), 5–8 takes per line</div><div class="o">Candidate readings</div></li>
+      <li><div class="i">Candidates</div><div class="x">RVC (costume), then the <a class="t" href="#g-scorer">auto-scorer</a></div><div class="o">Ranked takes; you can swap any line by ear</div></li>
+      <li><div class="i">Best takes</div><div class="x">Mixer: pauses, overlaps for the crew, room tone, light <a class="t" href="#g-master">mastering</a>, music bed under the coach</div><div class="o">One finished MP3</div></li>
+    </ol>
+
+    <p class="flowname">Flow 4b: "You are the actor" (the viral-video trick)</p>
+    <ol class="flow">
+      <li><div class="i">The script from Flow 4, with pause marks</div><div class="x">You read it into a decent mic, copying the marked pauses and emphasis</div><div class="o">Your recording, with human delivery</div></li>
+      <li><div class="i">Your recording</div><div class="x">RVC, with <a class="t" href="#g-transpose">transpose</a> set to match their pitch range</div><div class="o">Their voice with your real performance: the most natural option</div></li>
+    </ol>
+
+    <p class="flowname">Flow 5: Run it, live push-to-talk mode</p>
+    <ol class="flow">
+      <li><div class="i">Your voice</div><div class="x">Whisper (local)</div><div class="o">Your words as text</div></li>
+      <li><div class="i">Your words + session memory</div><div class="x">Planner → LoRA writer</div><div class="o">One reply with tone and pause marks</div></li>
+      <li><div class="i">Reply</div><div class="x">TTS (2–3 takes) → RVC → scorer</div><div class="o">The best take in your earbuds, about 3–8 s later</div></li>
+    </ol>
+
+    <p class="lvl">Tech details</p>
+    <details><summary>Why chain TTS into RVC instead of using one or the other</summary>
+      <p>TTS alone gets the voice roughly right, but fine-tuned TTS still drifts in timbre between lines, especially on emotional readings. RVC alone needs a performer. Chained, each does what it's best at: the TTS handles words, pronunciation and mood, and RVC, trained on far more of the target's audio than the TTS reference uses, pulls every line back to the same exact voice. Creators use this chain in Recipe B.</p>
+      <ul>
+        <li>Make the TTS speak in roughly the right voice first (use the target as its reference). Then RVC only polishes, and you can leave <a class="t" href="#g-transpose">transpose</a> at 0.</li>
+        <li>Starting points the community uses in RVC inference: index rate about 0.5–0.75, "protect" about 0.33 (keeps breaths and consonants from turning metallic), RMVPE pitch. Tune by ear.</li>
+        <li>For RVC training, watch the loss curve in TensorBoard and keep a checkpoint every so often. Overtrained models sound harsh, so compare a few checkpoints by ear.</li>
+        <li>If RVC adds artifacts on a given voice, try <a class="t" href="#g-seedvc">Seed-VC</a> fine-tuned on the same data as the costume instead.</li>
+      </ul>
+    </details>
+    <details><summary>The auto-scorer (automated cherry-picking)</summary>
+      <p>Score each take and keep the best. A simple weighted sum works:</p>
+      <ul>
+        <li><b>Did it say the words?</b> Transcribe the take with Whisper and compute <a class="t" href="#g-wer">WER</a> against the script. Reject takes above about 5%.</li>
+        <li><b>Does it sound like them?</b> <a class="t" href="#g-spksim">Speaker similarity</a>: cosine between an ECAPA or WavLM speaker embedding of the take and the average of their real clips.</li>
+        <li><b>Is it clean?</b> <a class="t" href="#g-dnsmos">DNSMOS or UTMOS</a> quality score.</li>
+        <li><b>Right mood?</b> An emotion classifier (e.g. emotion2vec) compared against the tone the script asked for.</li>
+        <li><b>Right rhythm?</b> Compare pause positions (from word timestamps) with the script's pause marks.</li>
+      </ul>
+      <div class="code"><button type="button" data-copy="c1">Copy</button><pre id="c1"><code>score = 0.35*speaker_sim + 0.25*quality + 0.20*emotion_match + 0.20*pause_match
+keep takes with wer &lt;= 0.05, then play max(score)</code></pre></div>
+      <p class="note">The weights are a starting guess. Tune them by checking whether the scorer's top pick matches yours on 50 lines.</p>
+    </details>
+    <details><summary>Training mix and settings for the brain</summary>
+      <ul>
+        <li><b>A starting mix:</b> about 40% real conversation pairs, 30% <a class="t" href="#g-restyler">restyler pairs</a> (neutral → their phrasing, the key to coaching workouts and explaining tech in their style), 20% <a class="t" href="#g-ctxinstruct">Context-Instruct</a> knowledge Q&amp;A in their voice, 10% general chat to keep the model following instructions. Adjust after blind tests.</li>
+        <li><b>Borrow from Character-LLM:</b> a few <a class="t" href="#g-expr">"protective" examples</a> where the persona says it doesn't know, so it doesn't confidently explain things the real person never would.</li>
+        <li><b>LoRA starting points:</b> rank 16–64, learning rate about 1e-4 to 2e-4, 2–3 epochs, 10% held out. A 24 GB GPU handles 8–14B with QLoRA; rent an 80 GB card for 32B.</li>
+        <li><b>Check for memorization:</b> flag outputs with long word-for-word overlap with the training data.</li>
+        <li><b>Keep pause marks in the training text</b> so the writer learns where they pause, and convert marks to the punctuation your TTS understands (e.g. "…" for a long pause).</li>
+        <li><b>Turn your character card into a spec.</b> Keep a community-style card as the human-readable summary, but drive generation from the spec plus situation-retrieved examples, not from the card alone.</li>
+      </ul>
+    </details>
+    <details><summary>Voice dataset settings</summary>
+      <ul>
+        <li><b>Clips:</b> 3–15 s, one speaker, no overlap, no music; resample to 40 or 48 kHz to match your RVC model; consistent loudness.</li>
+        <li><b>Amount:</b> GPT-SoVITS works from 1 minute but improves a lot with 10–60; RVC wants 10–50 minutes. 30–120 minutes per person covers both.</li>
+        <li><b>Variety beats volume:</b> include calm, joking and teaching registers, not just hype. Hype-montage audio teaches both models a caricature.</li>
+        <li><b>Proofread transcripts.</b> Wrong transcripts teach the TTS wrong pronunciations; this is the step creators say matters most.</li>
+      </ul>
+    </details>
+    <details><summary>Crew episodes</summary>
+      <p>Train one RVC model and one reference bank per host, but one writer model that writes all three hosts as a script (see the blueprint). Render each line with its host's actor and costume, then lay short reactions ("yeah", laughs) under the speaker at negative offsets in the mixer. A two-speaker model like Dia2 is an alternative for duos, but per-line rendering keeps each voice more exact.</p>
+    </details>
+  </div>
+</section>
+
+<!-- ORDER -->
+<section class="band" id="order">
+  <div class="in">
+    <h2>Build order: hear the voice in week 1, add the brain in week 3</h2>
+    <div class="tldr"><b>TL;DR</b> The voice costume (RVC) is the fastest win, so build it first and test it on your own performance. Then add the actor, then the brain, then the scorer.</div>
+    <ol class="flow">
+      <li><div class="i">Week 1: 30–60 min of your best clips</div><div class="x">Flow 1 prep → train RVC in Applio → read a paragraph yourself and convert it (Flow 4b)</div><div class="o">Proof the voice works. If this doesn't sound right, nothing downstream will.</div></li>
+      <li><div class="i">Week 2: same dataset + tone bank</div><div class="x">Zero-shot test 3 TTS models → fine-tune the best → chain into RVC</div><div class="o">Text in, their voice out</div></li>
+      <li><div class="i">Week 3: text dataset</div><div class="x">Restyler pairs + Context-Instruct → LoRA → blind test against a character card baseline</div><div class="o">Words that sound like them</div></li>
+      <li><div class="i">Week 4: everything above</div><div class="x">Auto-scorer + mixer + workout track generator; then push-to-talk</div><div class="o">A coached workout MP3 and a crew episode</div></li>
+    </ol>
+  </div>
+</section>
+
+<!-- GLOSSARY -->
+<section class="band zone" id="g-glossary">
+  <div class="in">
+    <h2>Glossary</h2>
+    <dl class="gl">
+      <div id="g-applio"><dt>Applio</dt><dd>An actively maintained, easier-to-use app built on RVC, with a training and inference UI. The go-to RVC tool now that the original repo is reportedly unmaintained.</dd></div>
+      <div id="g-asr"><dt>ASR (automatic speech recognition)</dt><dd>Speech-to-text. Whisper, faster-whisper, WhisperX and FunASR are common open-source options.</dd></div>
+      <div id="g-backtrans"><dt>Backtranslation (instruction backtranslation)</dt><dd>Taking a real passage, like a speech, and having an LLM write the question or situation that would have prompted it. That turns monologues into question → answer training pairs.</dd></div>
+      <div id="g-card"><dt>Character card</dt><dd>A community format (popular in SillyTavern) describing a character: description, personality, scenario and example dialogues. Essentially a system prompt plus few-shot examples.</dd></div>
+      <div id="g-cherry"><dt>Cherry-picking (N-best)</dt><dd>Generating the same line several times and keeping the best one. Viral creators do this by ear; the auto-scorer does it automatically.</dd></div>
+      <div id="g-contentvec"><dt>ContentVec / HuBERT</dt><dd>Self-supervised speech models that turn audio into features describing what's being said. ContentVec is a HuBERT variant trained to ignore who's speaking, which makes it ideal for swapping voices.</dd></div>
+      <div id="g-ctxinstruct"><dt>Context-Instruct</dt><dd>From RoleLLM: having a strong LLM read a person's own material and generate question-answer pairs from it, so a fine-tuned model learns what they know and think.</dd></div>
+      <div id="g-diar"><dt>Diarization</dt><dd>Working out "who spoke when" in a recording with several people. pyannote is the common open-source tool.</dd></div>
+      <div id="g-dit"><dt>Diffusion transformer</dt><dd>A model that starts from noise and refines it step by step into output (here, audio features), using a transformer to decide each step. Seed-VC uses one.</dd></div>
+      <div id="g-dnsmos"><dt>DNSMOS / UTMOS</dt><dd>Neural models that predict how a human would rate audio quality (1–5). Used to automatically reject noisy or glitchy takes.</dd></div>
+      <div id="g-dpo"><dt>DPO (direct preference optimization)</dt><dd>Training a model on pairs of a good and a bad answer so it learns to prefer the good kind. Here: real lines (good) vs. assistant-sounding rewrites (bad).</dd></div>
+      <div id="g-duration"><dt>Duration control</dt><dd>Telling a TTS model how long a line should take, so you can time speech precisely. IndexTTS2 supports it.</dd></div>
+      <div id="g-expr"><dt>Experience reconstruction / protective experiences</dt><dd>From Character-LLM: generating scenes from a person's biography to train on, plus scenes where the character admits it doesn't know something, to cut down on confident nonsense.</dd></div>
+      <div id="g-f0"><dt>F0 / pitch curve</dt><dd>The fundamental frequency of the voice over time: the melody of speech. Voice converters track it separately so intonation is preserved.</dd></div>
+      <div id="g-fewshot"><dt>Few-shot</dt><dd>Working from a small amount of data, such as a 1-minute fine-tune for a voice, or a handful of example dialogues in a prompt.</dd></div>
+      <div id="g-finetune"><dt>Fine-tuning</dt><dd>Continuing to train a pretrained model on your own data so it specializes, e.g. in one person's voice or writing style.</dd></div>
+      <div id="g-gptsovits"><dt>GPT-SoVITS</dt><dd>A popular open TTS system: a GPT-style model predicts speech tokens, and a SoVITS decoder renders audio. Zero-shot from ~5 s, fine-tunes from ~1 min, with built-in data-prep tools.</dd></div>
+      <div id="g-index"><dt>Faiss index / index rate</dt><dd>In RVC, a searchable store of feature vectors from the target's training clips. At conversion, each frame is blended with its nearest matches. The index rate sets how much (too high causes artifacts).</dd></div>
+      <div id="g-indextts"><dt>IndexTTS2</dt><dd>A zero-shot TTS model that separates voice identity from emotion. You can give it one clip for the voice and another clip, or a text description, for the mood. It also supports duration control.</dd></div>
+      <div id="g-lipsync"><dt>Lip sync</dt><dd>Models that re-animate a face video so the mouth matches new audio. Only needed if you want video.</dd></div>
+      <div id="g-lora"><dt>LoRA / QLoRA</dt><dd>A cheap way to fine-tune: train a small set of add-on weights instead of the whole model. QLoRA also compresses the base model so it fits on a single consumer GPU.</dd></div>
+      <div id="g-master"><dt>Mastering / room tone</dt><dd>Final audio polish: EQ, light compression and consistent loudness. Room tone is a faint shared background so separately generated lines sound like one room.</dd></div>
+      <div id="g-planner"><dt>Planner → writer</dt><dd>Two-stage generation. A strong general model (e.g. Claude) decides what to say and gets facts right; your fine-tuned style model rewrites it in the persona's voice.</dd></div>
+      <div id="g-prosody"><dt>Prosody / pause markup</dt><dd>Prosody is the rhythm, stress and intonation of speech. Pause markup is the convention of writing real measured pauses and emphasis into the text, so the writer learns them and the TTS reproduces them.</dd></div>
+      <div id="g-rag"><dt>RAG (retrieval-augmented generation)</dt><dd>Searching your own documents (here, their transcripts) and putting relevant pieces into the prompt, so the model answers from real material instead of guessing.</dd></div>
+      <div id="g-ref"><dt>Reference clip / reference bank</dt><dd>A short real clip a TTS model imitates. Zero-shot models copy the reference's mood as well as its voice, so keeping clips sorted by tone gives you cheap emotion control.</dd></div>
+      <div id="g-restyler"><dt>Restyler pairs</dt><dd>Training pairs made by rewriting a person's real lines into neutral language, then training the model to turn the neutral version back into theirs. It learns style separately from topic, so it transfers to new subjects like tech.</dd></div>
+      <div id="g-rmvpe"><dt>RMVPE</dt><dd>A pitch-tracking model used by RVC; robust to noise and the recommended default (better and faster than Crepe per the RVC project).</dd></div>
+      <div id="g-roformer"><dt>Roformer / MDX-Net</dt><dd>Families of music-source-separation models used inside UVR. BS-Roformer and Mel-Roformer currently give the cleanest vocal isolation; MDX-Net models are older and faster.</dd></div>
+      <div id="g-rvc"><dt>RVC (Retrieval-based Voice Conversion)</dt><dd>The most-used open-source voice changer. You train it per voice on 10–50 minutes of audio; it then turns any speech into that voice while keeping the original timing and intonation.</dd></div>
+      <div id="g-scorer"><dt>Auto-scorer</dt><dd>Code that rates each generated take on accuracy, voice match, quality, mood and rhythm, and keeps the best one. Automated cherry-picking.</dd></div>
+      <div id="g-seedvc"><dt>Seed-VC</dt><dd>A zero-shot voice converter that needs only a 1–30 s reference clip, with optional fine-tuning and a real-time mode. An alternative to RVC.</dd></div>
+      <div id="g-sft"><dt>SFT (supervised fine-tuning)</dt><dd>Training a model on input → desired-output examples, e.g. question → the persona's answer.</dd></div>
+      <div id="g-spkemb"><dt>Speaker embedding / speaker matching</dt><dd>A numeric fingerprint of a voice (from models like ECAPA-TDNN or WavLM). Comparing fingerprints tells you which segments belong to your target across hundreds of files.</dd></div>
+      <div id="g-spksim"><dt>Speaker similarity</dt><dd>The cosine similarity between the speaker embeddings of generated audio and real audio. Higher means it sounds more like them.</dd></div>
+      <div id="g-timbre"><dt>Timbre</dt><dd>The "color" of a voice that makes it recognizable even saying the same words at the same pitch. Voice clones copy this well; rhythm is a separate problem.</dd></div>
+      <div id="g-transpose"><dt>Transpose (pitch shift)</dt><dd>Shifting the input pitch by some number of semitones before conversion, so a performer's natural range matches the target's (e.g. a deeper target needs a negative shift).</dd></div>
+      <div id="g-tts"><dt>TTS (text-to-speech)</dt><dd>Turning text into spoken audio. Modern TTS can clone a voice from a reference clip.</dd></div>
+      <div id="g-vc"><dt>Voice conversion (speech-to-speech)</dt><dd>Turning one recording of speech into another voice while keeping the words, timing and emotion. RVC, so-vits-svc, Seed-VC and ElevenLabs Voice Changer do this.</dd></div>
+      <div id="g-vits"><dt>VITS</dt><dd>A widely used neural speech architecture that maps features straight to audio. RVC and SoVITS are built on it.</dd></div>
+      <div id="g-vocoder"><dt>Vocoder</dt><dd>The final stage that turns intermediate acoustic features into an actual waveform (e.g. HiFi-GAN).</dd></div>
+      <div id="g-wer"><dt>WER (word error rate)</dt><dd>The percentage of words a transcription gets wrong compared with the script. Here, it checks whether a take actually said the right words.</dd></div>
+      <div id="g-zeroshot"><dt>Zero-shot</dt><dd>Working without any training on the target, just from a short reference clip at generation time.</dd></div>
+      <div id="g-uvr"><dt>UVR (Ultimate Vocal Remover)</dt><dd>A free app that separates vocals from music, crowd noise and echo using models like Roformer and MDX-Net. The standard first step for building a voice dataset.</dd></div>
+    </dl>
+  </div>
+</section>
+
+<footer class="band" id="sources">
+  <div class="in">
+    <h2>Sources</h2>
+    <ul>
+      <li>RVC: <a href="https://github.com/RVC-Project/Retrieval-based-Voice-Conversion-WebUI">RVC WebUI repo</a> · <a href="https://github.com/RVC-Project/Retrieval-based-Voice-Conversion-WebUI/blob/main/docs/en/README.en.md">English README</a> · <a href="https://arxiv.org/pdf/2401.05379">HF voice-conversion tools evaluation</a></li>
+      <li>GPT-SoVITS: <a href="https://github.com/RVC-Boss/GPT-SoVITS">official repo</a></li>
+      <li>Seed-VC: <a href="https://arxiv.org/abs/2411.09943">paper</a> · <a href="https://raw.githubusercontent.com/Plachtaa/seed-vc/51383ef/EVAL.md">evaluation vs RVCv2</a> · <a href="https://pypi.org/project/seed-vc/">PyPI</a></li>
+      <li>Converter comparisons: <a href="https://www.soundverse.ai/blog/article/singing-voice-conversion-svc-rvc">Soundverse SVC vs RVC</a> · <a href="https://www.soundverse.ai/blog/article/machine-learning-models-cloning-vocal-timbres">Soundverse timbre models</a> · <a href="https://github.com/voicepaw/so-vits-svc-fork/wiki/Home/2e5324158c5e1721e421cae082554eac42b70aab">so-vits-svc-fork wiki</a></li>
+      <li>ElevenLabs Voice Changer: <a href="https://elevenlabs.io/blog/speech-to-speech/">blog</a> · <a href="https://elevenlabs.io/docs/overview/capabilities/voice-changer.md">docs</a></li>
+      <li>Newer TTS: <a href="https://arxiv.org/abs/2506.21619v2">IndexTTS2</a> · <a href="https://arxiv.org/html/2601.03888">IndexTTS 2.5</a> · <a href="https://huggingface.co/blog/Zyphra/zonos3-mini">ZONOS3-Mini</a> · <a href="https://huggingface.co/blog/open-tts-leaderboard">Open TTS Leaderboard</a> · <a href="https://vdf.ai/blog/best-local-tts-models/">Best local TTS models (Nov 2026)</a> · <a href="https://github.com/wildminder/awesome-ai-voice">awesome-ai-voice</a> · <a href="https://modal.com/blog/open-source-tts">Modal open-source TTS</a></li>
+      <li>Data prep: <a href="https://github.com/Anjok07/ultimatevocalremovergui/blob/v5-beta-cml/README.md">UVR</a> · <a href="https://arxiv.org/pdf/2409.08583">LHQ-SVC (UVR-based prep pipeline)</a></li>
+      <li>Creator workflows: <a href="https://www.apatero.com/blog/ai-character-voice-cloning-virtual-persona-2026">Apatero: TTS + RVC character voices</a> · <a href="https://multimedia.easeus.com/voice-changer-tips/rvc-ai-voice.html">EaseUS RVC guide</a> · <a href="https://www.kvraudio.com/forum/viewtopic.php?p=8760623">KVR hobbyist thread</a> · <a href="https://www.deeplearning.ai/the-batch/joe-rogan-meets-steve-jobs-in-an-ai-generated-podcast">The Batch on Podcast.ai</a> · <a href="https://gizmodo.com/joe-rogan-steve-jobs-ai-podcast-1849643390">Gizmodo on Podcast.ai</a></li>
+      <li>Persona training: <a href="https://arxiv.org/abs/2310.10158v2">Character-LLM</a> · <a href="https://github.com/choosewhatulike/trainable-agents">Character-LLM code</a> · <a href="https://arxiv.org/abs/2310.00746">RoleLLM</a> · <a href="https://aclanthology.org/2024.findings-acl.878">RoleLLM (ACL Findings)</a> · <a href="https://arxiv.org/html/2406.18921v1">Personality-indicative data</a></li>
+    </ul>
+    <p>Settings marked as "starting points" come from community practice and general knowledge, not a single benchmark; tune them by ear. Keep the trained voice models private, as discussed.</p>
+  </div>
+</footer>
+
+<button id="back" type="button">Back to where I was</button>
+
+<script>
+{
+  const back = document.getElementById('back');
+  let y = null;
+  document.addEventListener('click', e => {
+    const a = e.target.closest('a.t');
+    if (!a) return;
+    y = window.scrollY;
+    back.style.display = 'block';
+  });
+  back.addEventListener('click', () => {
+    if (y !== null) window.scrollTo({ top: y });
+    back.style.display = 'none';
+    y = null;
+  });
+  for (const b of document.querySelectorAll('[data-copy]')) {
+    b.addEventListener('click', async () => {
+      const t = document.getElementById(b.dataset.copy).innerText;
+      try { await navigator.clipboard.writeText(t); b.textContent = 'Copied'; }
+      catch (err) { b.textContent = 'Copy failed'; }
+      setTimeout(() => { b.textContent = 'Copy'; }, 1500);
+    });
+  }
+}
+</script>
+</body>
+</html>
